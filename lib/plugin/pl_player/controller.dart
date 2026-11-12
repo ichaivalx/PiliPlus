@@ -1086,6 +1086,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     if (_videoPlayerController case final ctr? when (ctr.current.isNotEmpty)) {
       var media = ctr.current.last;
       if (!isLive) media = media.copyWith(start: ctr.state.position);
+      AudioOutput.apply(ctr);
       return ctr.open(media, play: true);
     }
     return null;
