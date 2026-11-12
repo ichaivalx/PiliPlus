@@ -27,6 +27,7 @@ import 'package:PiliPlus/pages/sponsor_block/block_mixin.dart';
 import 'package:PiliPlus/pages/video/controller.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/widgets/triple_mixin.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
+import 'package:PiliPlus/plugin/pl_player/models/audio_output_type.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_repeat.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_status.dart';
 import 'package:PiliPlus/services/linked_playback/diagnostics.dart';
@@ -508,6 +509,7 @@ class AudioController extends GetxController
     if (player == null || !identical(_openingLoad, load)) {
       return;
     }
+    AudioOutput.apply(player);
     final extras = audioFilterExtras(volume);
     player.setMediaHeader(
       userAgent: ua,

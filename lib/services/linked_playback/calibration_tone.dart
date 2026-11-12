@@ -21,8 +21,9 @@ typedef CalibrationOrigin = ({
   int samples,
 });
 
-/// 本端的校准测试音：临时的纯音频播放器（无页面、无窗口），音频输出与输出设备
-/// 取自本端当前的播放器（同一输出端点），在约定时刻开始播放，播完即释放。
+/// 本端的校准测试音：临时的纯音频播放器（无页面、无窗口），音频输出、输出设备
+/// 与实际的输出参数取自本端当前的播放器（同一输出端点、同一输出通道），在约定
+/// 时刻开始播放，播完即释放。
 /// 播放全程按 audio-pts 推算文件起点实际发声的时刻，每轮取本轮扫频音前后的
 /// 读数各得一个起点，本轮读数结束后回调
 class CalibrationTone {
@@ -76,6 +77,15 @@ class CalibrationTone {
   /// 复制自本端播放器的音频输出设置
   static const _copied = ['audio-device', 'audio-exclusive', 'audio-buffer'];
 
+  /// 按本端播放器实际的输出参数输出（测试音文件为 48kHz 16 位单声道）：采样率、
+  /// 声道与格式决定系统为其建立的输出（安卓 AudioTrack 的缓冲大小随之而定，进而
+  /// 决定所在的输出通道），与正片一致才能测得正片的输出延迟
+  static const _outParams = {
+    'samplerate': 'audio-samplerate',
+    'channels': 'audio-channels',
+    'format': 'audio-format',
+  };
+
   Player? _player;
   String? _path;
   Timer? _sampler;
@@ -109,6 +119,10 @@ class CalibrationTone {
         options['ao'] = ao.isNotEmpty ? ao : reference.getProperty('ao');
         for (final name in _copied) {
           final value = reference.getProperty(name);
+          if (value.isNotEmpty) options[name] = value;
+        }
+        for (final MapEntry(key: param, value: name) in _outParams.entries) {
+          final value = reference.getProperty('audio-out-params/$param');
           if (value.isNotEmpty) options[name] = value;
         }
         final volume = reference.getProperty('volume');
@@ -147,7 +161,9 @@ class CalibrationTone {
       if (_stopped) return;
       linkedDiagnostics.log(
         'calib tone slot=$slot late=${-delay} ao=${options['ao']} '
-        'device=${options['audio-device']} volume=${options['volume']}',
+        'device=${options['audio-device']} volume=${options['volume']} '
+        'out=${options['audio-samplerate']},${options['audio-channels']},'
+        '${options['audio-format']}',
       );
       _playedAt = LinkClock.nowUs;
       await player.play();
