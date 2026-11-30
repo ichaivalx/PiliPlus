@@ -150,14 +150,16 @@ class AudioController extends GetxController
       _lastVolume = null;
     }
     desktopVolume.value = volume;
-    player?.setVolume(volume * 100);
+    setVolumeCapped(player, volume);
   }
 
   void syncVolume([_]) {
     final volume = desktopVolume.value;
-    PlPlayerController.instance
-      ?..volume.value = volume
-      ..videoPlayerController?.setVolume(volume * 100);
+    if (PlPlayerController.instance case final controller?) {
+      controller
+        ..volume.value = volume
+        ..setVolumeCapped(controller.videoPlayerController, volume);
+    }
     GStorage.setting.put(SettingBoxKey.desktopVolume, volume.toPrecision(3));
     // 用户调节音量条结束
     linkedPlayback.onUserVolume(volume);
@@ -233,7 +235,8 @@ class AudioController extends GetxController
       ..onPause = onPause
       ..onSeek = onSeek
       ..onSkipToNext = playNext
-      ..onSkipToPrevious = playPrev;
+      ..onSkipToPrevious = playPrev
+      ..isPlaying = isPlaying;
   }
 
   /// 已让出给视频播放：返回本页前不自动播放，也不更新系统媒体信息
@@ -248,8 +251,9 @@ class AudioController extends GetxController
     // 主控的联动内容不再是本页
     linkedPlayback.releaseTarget(_linkedTarget);
     _stopStatusTimer();
+    // 音频焦点已由视频取得，不释放
     if (isPlaying()) {
-      onPause();
+      onPause(isInterrupt: true);
     }
     yieldMediaControls();
   }
@@ -262,7 +266,8 @@ class AudioController extends GetxController
         ..onPause = null
         ..onSeek = null
         ..onSkipToNext = null
-        ..onSkipToPrevious = null;
+        ..onSkipToPrevious = null
+        ..isPlaying = null;
     }
   }
 
@@ -280,7 +285,15 @@ class AudioController extends GetxController
 
   Future<void>? onPlay() {
     if (_takeLinkedPlay()) return Future.value();
-    return player?.play();
+    final player = this.player;
+    if (player == null) return null;
+    return _play(player);
+  }
+
+  /// 播放并取得音频焦点
+  Future<void> _play(Player player) async {
+    await player.play();
+    await audioSessionHandler?.setActive(true);
   }
 
   /// 本页开始播放前调用：重新取得播放归属的（如返回本页后继续）先重新成为联动的
@@ -293,8 +306,22 @@ class AudioController extends GetxController
     return linkedPlayback.takePlay(_linkedTarget);
   }
 
-  Future<void>? onPause() {
-    return player?.pause();
+  /// 暂停播放：主动暂停时让出音频焦点，[isInterrupt] 为被打断（焦点暂时失去、
+  /// 让出给视频、联动暂停）时保留
+  Future<void>? onPause({bool isInterrupt = false}) {
+    final player = this.player;
+    if (player == null) return null;
+    return _pause(player, isInterrupt);
+  }
+
+  Future<void> _pause(Player player, bool isInterrupt) async {
+    await player.pause();
+    if (!isInterrupt) await audioSessionHandler?.setActive(false);
+  }
+
+  Future<void>? playOrPause() {
+    if (player?.state.playing ?? false) return onPause();
+    return onPlay();
   }
 
   Future<void>? onSeek(Duration duration) {
@@ -570,7 +597,7 @@ class AudioController extends GetxController
         !_yielded &&
         !superseded &&
         shutdownTimerService.canAutoplay(load)) {
-      player.play();
+      _play(player);
     }
   }
 
@@ -655,15 +682,11 @@ class AudioController extends GetxController
 
   Future<void> _initPlayer() async {
     assert(player == null, _subscriptions = null);
-    final initialVolume = desktopVolume.value;
     player = await Player.create(
       configuration: PlayerConfiguration(
         logLevel: linkedDiagnostics.logLevel(.error),
         options: {
           if (Platform.isAndroid) 'ao': Pref.audioOutput,
-          'volume': PlatformUtils.isDesktop
-              ? (initialVolume * 100).toString()
-              : Pref.playerVolume.toString(),
           ...Pref.initBuffer(),
         },
       ),
@@ -674,11 +697,12 @@ class AudioController extends GetxController
       player = null;
       return;
     }
-    // 创建期间音量有变化（如联动设置跟随端音量）时补上
-    final volumeSet =
-        PlatformUtils.isDesktop && desktopVolume.value != initialVolume
-        ? player!.setVolume(desktopVolume.value * 100)
-        : null;
+    // >100% 的音量走 af 增益+限幅，避免直接放大 mpv volume 导致削波；创建期间
+    // 音量有变化（如联动设置跟随端音量）时按最新的音量
+    final volumeSet = setVolumeCapped(
+      player,
+      PlatformUtils.isDesktop ? desktopVolume.value : Pref.playerVolume / 100,
+    );
     final stream = player!.stream;
     _subscriptions = [
       stream.position.listen((position) {
@@ -975,11 +999,6 @@ class AudioController extends GetxController
     );
   }
 
-  Future<void>? playOrPause() {
-    if (_takeLinkedPlay()) return Future.value();
-    return player?.playOrPause();
-  }
-
   bool playPrev() {
     if (index != null && playlist != null && player != null) {
       final prev = index! - 1;
@@ -1090,8 +1109,7 @@ class AudioController extends GetxController
   int? get timeLength => player?.state.duration.inMilliseconds ?? 0;
 
   @override
-  Future<void>? seekTo(Duration duration, {required bool isSeek}) =>
-      onSeek(duration);
+  Future<void>? seekTo(Duration duration) => onSeek(duration);
 
   @override
   bool get autoPlay => true;
@@ -1233,7 +1251,7 @@ final class _AudioLinkedTarget implements LinkedTarget {
 
   @override
   Future<void> pause() async {
-    await _controller.onPause();
+    await _controller.onPause(isInterrupt: true);
   }
 
   @override

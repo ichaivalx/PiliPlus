@@ -28,7 +28,7 @@ class PlayerExtraItem extends StatelessWidget {
     return [
       .speed,
       if (isNotFileSource && player.showDmChart) .dmChart,
-      if (isNotFileSource && player.showViewPoints) .viewPoints,
+      if (player.showViewPoints) .viewPoints,
       if (isNotFileSource) .aiTranslate,
       .subtitle,
     ];

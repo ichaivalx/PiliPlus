@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:PiliPlus/models/common/audio_normalization.dart'
+    show AudioNormalizationMixin;
 import 'package:PiliPlus/services/linked_playback/calibration_signal.dart';
 import 'package:PiliPlus/services/linked_playback/clock.dart';
 import 'package:PiliPlus/services/linked_playback/diagnostics.dart';
@@ -127,11 +129,22 @@ class CalibrationTone {
         }
         final volume = reference.getProperty('volume');
         if (volume.isNotEmpty) options['volume'] = volume;
+        // 超过 100% 的增益在滤镜中，一并带上
+        if (AudioNormalizationMixin.volumeBoostOf(reference) case final af?) {
+          options['af'] = af;
+        }
       } else if (Platform.isAndroid) {
         options['ao'] = Pref.audioOutput;
       } else if (PlatformUtils.isDesktop) {
-        // 没有打开的播放器：本机音量为保存的桌面播放器音量
-        options['volume'] = (Pref.desktopVolume * 100).toStringAsFixed(1);
+        // 没有打开的播放器：本机音量为保存的桌面播放器音量，超过 100% 的增益
+        // 与正片一样放在滤镜中
+        final volume = Pref.desktopVolume;
+        if (AudioNormalizationMixin.boostAf(volume) case final af?) {
+          options['af'] = af;
+          options['volume'] = '100';
+        } else {
+          options['volume'] = (volume * 100).toStringAsFixed(1);
+        }
       }
       // 校准临时提高音量：桌面端的本机音量即播放器音量，由测试音播放器直接按
       // 目标音量播放；安卓的系统媒体音量另行提高，播放器音量通常已是 100
@@ -162,6 +175,7 @@ class CalibrationTone {
       linkedDiagnostics.log(
         'calib tone slot=$slot late=${-delay} ao=${options['ao']} '
         'device=${options['audio-device']} volume=${options['volume']} '
+        'af=${options['af']} '
         'out=${options['audio-samplerate']},${options['audio-channels']},'
         '${options['audio-format']}',
       );

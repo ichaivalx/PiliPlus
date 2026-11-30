@@ -115,7 +115,7 @@ final class VideoLinkedTarget implements LinkedTarget {
 
   @override
   Future<void> seek(Duration position) async {
-    await _controller?.seek(position);
+    await _controller?.seekTo(position);
   }
 
   @override

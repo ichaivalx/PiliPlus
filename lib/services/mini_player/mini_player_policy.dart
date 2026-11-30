@@ -75,7 +75,6 @@ abstract final class MiniPlayerPolicy {
   /// 可在小窗内播放的视频参数
   static bool canLoadInMini(Map args) =>
       args['videoType'] == VideoType.ugc &&
-      args['pgcApi'] != true &&
       args['pgcItem'] == null &&
       args['sourceType'] != SourceType.file;
 }
