@@ -2,6 +2,7 @@ import 'dart:async' show scheduleMicrotask;
 import 'dart:collection' show Queue;
 import 'dart:ui' show PointerDataPacket;
 
+import 'package:PiliPlus/services/process_text_cache.dart';
 import 'package:flutter/gestures.dart' show PointerEventConverter;
 import 'package:flutter/rendering.dart' show RenderView, ViewConfiguration;
 import 'package:flutter/widgets.dart';
@@ -10,7 +11,8 @@ import 'package:flutter/widgets.dart';
 
 /// Adapted from [WidgetsFlutterBinding]
 ///
-class ScaledWidgetsFlutterBinding extends WidgetsFlutterBinding {
+class ScaledWidgetsFlutterBinding extends WidgetsFlutterBinding
+    with ProcessTextCacheBinding {
   ScaledWidgetsFlutterBinding._({this._scaleFactor = 1.0});
 
   /// Calculate scale factor from device size.

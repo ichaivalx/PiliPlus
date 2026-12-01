@@ -17,6 +17,7 @@ import 'package:PiliPlus/services/download/download_service.dart';
 import 'package:PiliPlus/services/linked_playback/linked_playback.dart';
 import 'package:PiliPlus/services/logger.dart';
 import 'package:PiliPlus/services/mini_player/mini_player_observer.dart';
+import 'package:PiliPlus/services/process_text_cache.dart';
 import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/utils/cache_manager.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
@@ -201,6 +202,8 @@ void main() async {
   } else {
     runApp(const MyApp());
   }
+
+  ProcessTextCache.prewarm();
 
   linkedPlayback.init();
 
@@ -400,27 +403,33 @@ class MyApp extends StatelessWidget {
     }
     // 性能浮层位于页面之上（仅次于黑屏）且不响应操作；结构不随开关变化，页面
     // 与小窗层不被重新挂载（GetMaterialApp 的 showPerformanceOverlay 会改变结构）
-    return Stack(
-      alignment: Alignment.topLeft,
-      fit: StackFit.expand,
-      children: [
-        child,
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          child: IgnorePointer(
-            child: ValueListenableBuilder(
-              valueListenable: showPerformanceOverlay,
-              builder: (context, show, _) => show
-                  ? PerformanceOverlay.allEnabled()
-                  : const SizedBox.shrink(),
+    //
+    // Android 上只有触摸浏览（读屏）开启时才提供语义：其他无障碍服务开启时
+    // 引擎同样要求语义，每帧生成并下发整页语义树的开销都落在主线程上
+    return ExcludeSemantics(
+      excluding: Platform.isAndroid && !mediaQuery.accessibleNavigation,
+      child: Stack(
+        alignment: Alignment.topLeft,
+        fit: StackFit.expand,
+        children: [
+          child,
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: IgnorePointer(
+              child: ValueListenableBuilder(
+                valueListenable: showPerformanceOverlay,
+                builder: (context, show, _) => show
+                    ? PerformanceOverlay.allEnabled()
+                    : const SizedBox.shrink(),
+              ),
             ),
           ),
-        ),
-        // 黑屏位于最上方，盖住性能浮层
-        if (PlatformUtils.isDesktop) const BlackoutLayer(),
-      ],
+          // 黑屏位于最上方，盖住性能浮层
+          if (PlatformUtils.isDesktop) const BlackoutLayer(),
+        ],
+      ),
     );
   }
 
