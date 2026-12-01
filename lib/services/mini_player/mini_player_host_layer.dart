@@ -386,6 +386,11 @@ class _HostScope extends ConstrainedLayoutBuilder<BoxConstraints> {
 
   final MiniPlayerHostEntry host;
 
+  /// 详情页只取决于宿主，宿主层重建时不重新构建
+  @override
+  bool updateShouldRebuild(_HostScope oldWidget) =>
+      !identical(host, oldWidget.host);
+
   @override
   RenderAbstractLayoutBuilderMixin<BoxConstraints, RenderBox>
   createRenderObject(BuildContext context) => _RenderHostScope(host);

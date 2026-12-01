@@ -351,9 +351,26 @@ mixin MiniPlayerHostMixin on State<VideoDetailPageV>, RouteAware
       ScreenBrightnessPlatform.instance.resetApplicationScreenBrightness();
     }
     if (ctr.removeSafeArea) {
-      return showSystemBar();
+      final view = View.of(context);
+      final padding = view.viewPadding;
+      if (showSystemBar() != null) {
+        return _viewPaddingChanged(view, padding);
+      }
     }
     return null;
+  }
+
+  /// 系统栏的设置返回时新的边距尚未到达：等到边距不同于 [before]，最长
+  /// 500 毫秒
+  static Future<void> _viewPaddingChanged(
+    ui.FlutterView view,
+    ui.ViewPadding before,
+  ) {
+    final observer = _ViewPaddingObserver(view, before);
+    WidgetsBinding.instance.addObserver(observer);
+    return observer.changed.future
+        .timeout(const Duration(milliseconds: 500), onTimeout: () {})
+        .whenComplete(() => WidgetsBinding.instance.removeObserver(observer));
   }
 
   @override
@@ -561,6 +578,26 @@ mixin MiniPlayerHostMixin on State<VideoDetailPageV>, RouteAware
         UgcIntroController(:final userStat) => userStat.value.card != null,
         _ => true,
       };
+}
+
+class _ViewPaddingObserver with WidgetsBindingObserver {
+  _ViewPaddingObserver(this.view, this.before);
+
+  final ui.FlutterView view;
+  final ui.ViewPadding before;
+  final changed = Completer<void>();
+
+  @override
+  void didChangeMetrics() {
+    final padding = view.viewPadding;
+    if (!changed.isCompleted &&
+        (padding.left != before.left ||
+            padding.top != before.top ||
+            padding.right != before.right ||
+            padding.bottom != before.bottom)) {
+      changed.complete();
+    }
+  }
 }
 
 /// 不显示地构建的页面中的区域：照常构建与布局（各自的请求随之发起），尚未

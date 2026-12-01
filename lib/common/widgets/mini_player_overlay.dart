@@ -6,13 +6,14 @@ import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_status.dart';
+import 'package:PiliPlus/services/mini_player/mini_player_diagnostics.dart';
 import 'package:PiliPlus/services/mini_player/mini_player_host_layer.dart';
 import 'package:PiliPlus/services/mini_player/mini_player_policy.dart';
 import 'package:PiliPlus/services/mini_player/mini_player_session.dart';
 import 'package:PiliPlus/services/shutdown_timer_service.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:flutter/foundation.dart' show clampDouble;
-import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+import 'package:flutter/rendering.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit_video/media_kit_video.dart';
@@ -107,10 +108,29 @@ class _AppMiniPlayerOverlayState extends State<AppMiniPlayerOverlay>
   int _generation = 0;
   final _childKey = GlobalKey();
 
+  /// 页面层，父级重建（如 MediaQuery 变化）时不重新构建宿主层
+  late Widget _content = _buildContent();
+
+  Widget _buildContent() => RepaintBoundary(
+    key: _childKey,
+    child: MiniPlayerHostLayer(child: widget.child),
+  );
+
   double get _progress => MiniPlayerMotion.curve.transform(_animation.value);
 
-  /// 过渡的进度，0 为小窗，1 为整页；收起为展开的逆过程
-  double get _containerProgress => _collapsing ? 1 - _progress : _progress;
+  /// 过渡在动画值 [value] 时的进度，0 为小窗，1 为整页；收起为展开的逆过程
+  static double _containerT(double value, {required bool collapsing}) {
+    final progress = MiniPlayerMotion.curve.transform(value);
+    return collapsing ? 1 - progress : progress;
+  }
+
+  @override
+  void didUpdateWidget(AppMiniPlayerOverlay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.child, widget.child)) {
+      _content = _buildContent();
+    }
+  }
 
   @override
   void initState() {
@@ -154,6 +174,7 @@ class _AppMiniPlayerOverlayState extends State<AppMiniPlayerOverlay>
 
   /// 结束或撤销展开、收起
   void _stopContainer() {
+    miniPlayerDiagnostics.end();
     _generation++;
     _expanding = _collapsing = _liveBackdrop = _warm = false;
     _container = null;
@@ -188,7 +209,8 @@ class _AppMiniPlayerOverlayState extends State<AppMiniPlayerOverlay>
         !_warm &&
         _container != null &&
         _animation.value >= MiniPlayerMotion.warmAt) {
-      _warm = true;
+      miniPlayerDiagnostics.mark('warm');
+      setState(() => _warm = true);
       _session.restoreStage = MiniRestoreStage.warm;
     }
   }
@@ -209,6 +231,7 @@ class _AppMiniPlayerOverlayState extends State<AppMiniPlayerOverlay>
     if (!mounted || !_visible) {
       return;
     }
+    miniPlayerDiagnostics.mark('complete');
     if (_restoreTarget != null) {
       _finishRestoreIfReady();
       return;
@@ -221,8 +244,11 @@ class _AppMiniPlayerOverlayState extends State<AppMiniPlayerOverlay>
       if (_frozenTarget case final target?) {
         _frozenTarget = null;
         // 过渡期间布局发生变化时平滑移到新的位置
-        final mediaQuery = MediaQuery.of(context);
-        if (_miniRect(mediaQuery.size, mediaQuery.viewPadding) != target) {
+        if (_miniRect(
+              MediaQuery.sizeOf(context),
+              MediaQuery.viewPaddingOf(context),
+            ) !=
+            target) {
           _animateFrom(target);
         }
       }
@@ -261,15 +287,14 @@ class _AppMiniPlayerOverlayState extends State<AppMiniPlayerOverlay>
     if (!mounted) return;
     if (mode != .none) {
       if (!_visible || _fadingOut) {
-        final mediaQuery = MediaQuery.of(context);
+        final size = MediaQuery.sizeOf(context);
+        final padding = MediaQuery.viewPaddingOf(context);
         setState(() {
           _hide();
+          miniPlayerDiagnostics.begin('collapse');
           _visible = true;
           _placement = null;
-          final mini = _frozenTarget = _miniRect(
-            mediaQuery.size,
-            mediaQuery.viewPadding,
-          );
+          final mini = _frozenTarget = _miniRect(size, padding);
           final snapshot = _session.takeEnterSnapshot();
           final ready = _session.takeEnterReady();
           final player = _session.enterRect;
@@ -302,6 +327,7 @@ class _AppMiniPlayerOverlayState extends State<AppMiniPlayerOverlay>
         _beginRestore();
       } else if (_session.isActive) {
         // 恢复被取消，回到小窗位置
+        miniPlayerDiagnostics.mark('cancel');
         _stopContainer();
         _restoreTarget = null;
         _animateFrom(_lastRect);
@@ -326,6 +352,7 @@ class _AppMiniPlayerOverlayState extends State<AppMiniPlayerOverlay>
     _fromRadius = _lastRadius;
     _animation.value = 0;
     _expanding = _session.expandRestore;
+    miniPlayerDiagnostics.begin(_expanding ? 'expand' : 'return');
     _liveBackdrop = _expanding && _session.liveBackdrop;
     if (_expanding && _session.snapshotRestore) {
       _backdrop = _capture();
@@ -341,6 +368,7 @@ class _AppMiniPlayerOverlayState extends State<AppMiniPlayerOverlay>
       return;
     }
     _restoreTimer?.cancel();
+    miniPlayerDiagnostics.mark('target');
     if (_expanding) {
       _restoreTarget = rect;
       _beginExpand(rect);
@@ -375,9 +403,10 @@ class _AppMiniPlayerOverlayState extends State<AppMiniPlayerOverlay>
       image?.dispose();
       return;
     }
+    miniPlayerDiagnostics.mark('captured');
     if (image == null) {
       // 截图失败时直接换为页面
-      _warm = true;
+      setState(() => _warm = true);
       _session.restoreStage = MiniRestoreStage.warm;
       _animation.value = 1;
       return;
@@ -392,6 +421,7 @@ class _AppMiniPlayerOverlayState extends State<AppMiniPlayerOverlay>
     if (mounted &&
         generation == _generation &&
         identical(_container, container)) {
+      miniPlayerDiagnostics.mark('forward');
       _animation.forward(from: 0);
     }
   }
@@ -421,6 +451,7 @@ class _AppMiniPlayerOverlayState extends State<AppMiniPlayerOverlay>
       try {
         await ready.timeout(MiniPlayerMotion.revealTimeout);
       } catch (_) {}
+      miniPlayerDiagnostics.mark('ready');
     }
     await _holdStill();
     if (!mounted ||
@@ -429,8 +460,10 @@ class _AppMiniPlayerOverlayState extends State<AppMiniPlayerOverlay>
       return;
     }
     if (ready != null) {
-      final mediaQuery = MediaQuery.of(context);
-      final mini = _miniRect(mediaQuery.size, mediaQuery.viewPadding);
+      final mini = _miniRect(
+        MediaQuery.sizeOf(context),
+        MediaQuery.viewPaddingOf(context),
+      );
       if (mini != container.mini) {
         setState(() {
           _frozenTarget = mini;
@@ -438,6 +471,7 @@ class _AppMiniPlayerOverlayState extends State<AppMiniPlayerOverlay>
         });
       }
     }
+    miniPlayerDiagnostics.mark('forward');
     _animation.forward(from: 0);
   }
 
@@ -523,7 +557,11 @@ class _AppMiniPlayerOverlayState extends State<AppMiniPlayerOverlay>
   /// 过渡在进度 [t]（0 为小窗，1 为整页）时的画面：页面截图等比缩放，
   /// 外框从小窗扩展到整个屏幕；起点时小窗黑边处的页面内容以随页面移动的
   /// 黑色遮罩盖住，前段淡去
-  _ContainerFrame _frameOf(_Container container, Size size, double t) {
+  static _ContainerFrame _frameOf(
+    _Container container,
+    Size size,
+    double t,
+  ) {
     final maskOpacity = clampDouble(1 - t / _maskFadeEnd, 0, 1);
     return (
       frame: RRect.fromRectAndRadius(
@@ -541,42 +579,44 @@ class _AppMiniPlayerOverlayState extends State<AppMiniPlayerOverlay>
   /// 页面层的结构保持不变，避免 Navigator 被重新挂载；过渡中的详情页
   /// 由截图与实时视频绘制，展开期间页面层不上屏（接近终点时在背景截图
   /// 下方提前显示），收起期间下方为实时页面
-  Widget _buildPage(BuildContext context, Widget child) {
+  ///
+  /// 只在过渡的状态变化时构建；动画的每一帧只重绘过渡的截图层与视频层
+  Widget _buildPage(BuildContext context) {
     final container = _container;
-    final frame = container == null
-        ? null
-        : _frameOf(
-            container,
-            MediaQuery.sizeOf(context),
-            _containerProgress,
-          );
+    final transitioning = _expanding || _collapsing;
     final surface = ColorScheme.of(context).surface;
     final snapshotBackdrop = _expanding && !_liveBackdrop;
     final hidePage = snapshotBackdrop && !_warm;
     return Stack(
       fit: StackFit.expand,
       children: [
-        CustomPaint(
-          // 收起的详情页不再绘制，下方页面转场未覆盖的部分
-          painter: _collapsing ? _FillPainter(surface) : null,
-          foregroundPainter: _expanding || _collapsing
-              ? _ContainerPainter(
-                  backdrop: _backdrop,
-                  backdropColor: snapshotBackdrop ? surface : null,
-                  page: _pageImage,
-                  frame: frame,
-                )
-              : null,
-          child: IgnorePointer(
-            ignoring: _expanding || _collapsing,
-            child: ClipRect(
-              clipper: hidePage ? const _EmptyClipper() : null,
-              clipBehavior: hidePage ? Clip.hardEdge : Clip.none,
-              child: child,
+        // 收起的详情页不再绘制，下方页面转场未覆盖的部分
+        CustomPaint(painter: _collapsing ? _FillPainter(surface) : null),
+        IgnorePointer(
+          ignoring: transitioning,
+          child: ClipRect(
+            clipper: hidePage ? const _EmptyClipper() : null,
+            clipBehavior: hidePage ? Clip.hardEdge : Clip.none,
+            child: _content,
+          ),
+        ),
+        IgnorePointer(
+          child: RepaintBoundary(
+            child: CustomPaint(
+              painter: transitioning
+                  ? _ContainerPainter(
+                      animation: _animation,
+                      collapsing: _collapsing,
+                      container: container,
+                      backdrop: _backdrop,
+                      backdropColor: snapshotBackdrop ? surface : null,
+                      page: _pageImage,
+                    )
+                  : null,
             ),
           ),
         ),
-        if (frame != null) _buildContainerVideo(container!, frame),
+        if (container != null) _buildContainerVideo(container),
       ],
     );
   }
@@ -585,30 +625,27 @@ class _AppMiniPlayerOverlayState extends State<AppMiniPlayerOverlay>
   /// `FittedBox` 布局，再与截图一同缩放，各种 fit 下都与截图一致
   ///
   /// 底边让出进度条，截图中的进度条不被盖住
-  Widget _buildContainerVideo(_Container container, _ContainerFrame frame) =>
-      IgnorePointer(
-        child: ClipRRect(
-          clipper: _RRectClipper(frame.frame),
-          child: Transform(
-            transform: Matrix4.diagonal3Values(frame.scale, frame.scale, 1)
-              ..setTranslationRaw(frame.origin.dx, frame.origin.dy, 0),
-            child: Stack(
-              children: [
-                Positioned.fromRect(
-                  rect: container.player,
-                  child: const ClipRect(
-                    clipper: _BottomInsetClipper(_progressBarInset),
-                    child: ColoredBox(
-                      color: Colors.black,
-                      child: _MiniVideo(),
-                    ),
-                  ),
-                ),
-              ],
+  Widget _buildContainerVideo(_Container container) => IgnorePointer(
+    child: _ContainerVideo(
+      animation: _animation,
+      collapsing: _collapsing,
+      container: container,
+      child: Stack(
+        children: [
+          Positioned.fromRect(
+            rect: container.player,
+            child: const ClipRect(
+              clipper: _BottomInsetClipper(_progressBarInset),
+              child: ColoredBox(
+                color: Colors.black,
+                child: _MiniVideo(),
+              ),
             ),
           ),
-        ),
-      );
+        ],
+      ),
+    ),
+  );
 
   ({double left, double top, double right, double bottom}) _bounds(
     Size size,
@@ -811,34 +848,25 @@ class _AppMiniPlayerOverlayState extends State<AppMiniPlayerOverlay>
 
   @override
   Widget build(BuildContext context) {
-    final page = AnimatedBuilder(
-      animation: _animation,
-      builder: (context, child) => _buildPage(context, child!),
-      child: RepaintBoundary(
-        key: _childKey,
-        child: MiniPlayerHostLayer(child: widget.child),
-      ),
-    );
+    final page = _buildPage(context);
     if (!_visible && !_retiring) {
       return Stack(fit: StackFit.expand, children: [page]);
     }
-    final mediaQuery = MediaQuery.of(context);
-    final size = mediaQuery.size;
-    final padding = mediaQuery.viewPadding;
+    final size = MediaQuery.sizeOf(context);
+    final padding = MediaQuery.viewPaddingOf(context);
     final restoring = _restoreTarget != null;
     final target = _restoreTarget ?? _frozenTarget ?? _miniRect(size, padding);
-    final handedOver = _container != null;
+    // 交给过渡中的详情页或已隐藏时保持挂载但不显示，不随动画重建；过渡的
+    // 起点、终点不重新构建小窗
+    final offstage = _container != null || !_visible;
     final targetRadius = restoring ? 0.0 : _radius;
     return Stack(
       fit: StackFit.expand,
       children: [
         page,
         AnimatedBuilder(
-          animation: _animation,
+          animation: offstage ? kAlwaysCompleteAnimation : _animation,
           builder: (context, child) {
-            // 交给过渡中的详情页或已隐藏时保持挂载但不显示，过渡的起点、
-            // 终点不重新构建小窗
-            final offstage = handedOver || !_visible;
             final Rect rect;
             final double radius;
             if (offstage) {
@@ -921,14 +949,22 @@ typedef _ContainerFrame = ({
 });
 
 /// 过渡的背景（随进度轻微变暗）、外框阴影、缩放的页面截图与黑边遮罩；
-/// 只绘制图片与简单图形，不重新光栅化页面
+/// 只绘制图片与简单图形，不重新光栅化页面。随 [animation] 重绘
 class _ContainerPainter extends CustomPainter {
   _ContainerPainter({
+    required this.animation,
+    required this.collapsing,
+    required this.container,
     required this.backdrop,
     required this.backdropColor,
     required this.page,
-    required this.frame,
-  });
+  }) : super(repaint: animation);
+
+  final Animation<double> animation;
+  final bool collapsing;
+
+  /// null 表示尚未开始
+  final _Container? container;
 
   final ui.Image? backdrop;
 
@@ -936,9 +972,6 @@ class _ContainerPainter extends CustomPainter {
   /// 入场）是透明的，不能露出；null 表示露出下方的实时画面
   final Color? backdropColor;
   final ui.Image? page;
-
-  /// null 表示尚未开始
-  final _ContainerFrame? frame;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -955,10 +988,18 @@ class _ContainerPainter extends CustomPainter {
         filterQuality: FilterQuality.low,
       );
     }
-    final frame = this.frame;
-    if (frame == null) {
+    final container = this.container;
+    if (container == null) {
       return;
     }
+    final frame = _AppMiniPlayerOverlayState._frameOf(
+      container,
+      size,
+      _AppMiniPlayerOverlayState._containerT(
+        animation.value,
+        collapsing: collapsing,
+      ),
+    );
     final t = frame.t;
     canvas.drawRect(
       rect,
@@ -998,7 +1039,127 @@ class _ContainerPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_ContainerPainter oldDelegate) => true;
+  bool shouldRepaint(_ContainerPainter oldDelegate) =>
+      oldDelegate.animation != animation ||
+      oldDelegate.collapsing != collapsing ||
+      oldDelegate.container != container ||
+      !identical(oldDelegate.backdrop, backdrop) ||
+      oldDelegate.backdropColor != backdropColor ||
+      !identical(oldDelegate.page, page);
+}
+
+/// 过渡中的实时视频：外框裁剪与缩放随 [animation] 只重绘本层，不重新构建
+class _ContainerVideo extends SingleChildRenderObjectWidget {
+  const _ContainerVideo({
+    required this.animation,
+    required this.collapsing,
+    required this.container,
+    required super.child,
+  });
+
+  final Animation<double> animation;
+  final bool collapsing;
+  final _Container container;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderContainerVideo(animation, collapsing, container);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderContainerVideo renderObject,
+  ) {
+    renderObject
+      ..animation = animation
+      ..collapsing = collapsing
+      ..container = container;
+  }
+}
+
+class _RenderContainerVideo extends RenderProxyBox {
+  _RenderContainerVideo(this._animation, this._collapsing, this._container);
+
+  Animation<double> _animation;
+  set animation(Animation<double> value) {
+    if (identical(_animation, value)) return;
+    if (attached) {
+      _animation.removeListener(markNeedsPaint);
+      value.addListener(markNeedsPaint);
+    }
+    _animation = value;
+    markNeedsPaint();
+  }
+
+  bool _collapsing;
+  set collapsing(bool value) {
+    if (_collapsing != value) {
+      _collapsing = value;
+      markNeedsPaint();
+    }
+  }
+
+  _Container _container;
+  set container(_Container value) {
+    if (_container != value) {
+      _container = value;
+      markNeedsPaint();
+    }
+  }
+
+  final _clip = LayerHandle<ClipRRectLayer>();
+  final _transform = LayerHandle<TransformLayer>();
+
+  @override
+  bool get isRepaintBoundary => true;
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _animation.addListener(markNeedsPaint);
+  }
+
+  @override
+  void detach() {
+    _animation.removeListener(markNeedsPaint);
+    super.detach();
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final frame = _AppMiniPlayerOverlayState._frameOf(
+      _container,
+      size,
+      _AppMiniPlayerOverlayState._containerT(
+        _animation.value,
+        collapsing: _collapsing,
+      ),
+    );
+    _clip.layer = context.pushClipRRect(
+      needsCompositing,
+      offset,
+      frame.frame.outerRect,
+      frame.frame,
+      (context, offset) {
+        _transform.layer = context.pushTransform(
+          needsCompositing,
+          offset,
+          Matrix4.diagonal3Values(frame.scale, frame.scale, 1)
+            ..setTranslationRaw(frame.origin.dx, frame.origin.dy, 0),
+          super.paint,
+          oldLayer: _transform.layer,
+        );
+      },
+      oldLayer: _clip.layer,
+    );
+  }
+
+  @override
+  void dispose() {
+    _clip.layer = null;
+    _transform.layer = null;
+    super.dispose();
+  }
 }
 
 class _FillPainter extends CustomPainter {
@@ -1036,18 +1197,6 @@ class _EmptyClipper extends CustomClipper<Rect> {
 
   @override
   bool shouldReclip(_EmptyClipper oldClipper) => false;
-}
-
-class _RRectClipper extends CustomClipper<RRect> {
-  const _RRectClipper(this.rrect);
-
-  final RRect rrect;
-
-  @override
-  RRect getClip(Size size) => rrect;
-
-  @override
-  bool shouldReclip(_RRectClipper oldClipper) => oldClipper.rrect != rrect;
 }
 
 class _MiniPlayerSurface extends StatefulWidget {

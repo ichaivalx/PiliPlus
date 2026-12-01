@@ -135,6 +135,7 @@ class MiniPlayerSession {
   MiniPlayerHostEntry? _host;
 
   final List<Route<dynamic>> _routes = [];
+  int get routeCount => _routes.length;
   final Set<MiniPlayerWindowRoute> _leaving = {};
   bool _settling = false;
   ValueListenable<bool>? _userGesture;
@@ -199,6 +200,9 @@ class MiniPlayerSession {
       controller.value = controller.lowerBound;
     }
   }
+
+  /// 展开交接后下一帧才恢复动画的宿主，见 [finishRestore]
+  MiniPlayerHostEntry? _deferTicking;
 
   /// 展开中详情页的阶段，展开开始截图前为 null
   MiniRestoreStage? _restoreStage;
@@ -909,7 +913,10 @@ class MiniPlayerSession {
         visibility = .shown;
       }
       final active = host.shown && host.ticking;
-      final ticking = visibility == .shown && !restoringHost;
+      final ticking =
+          visibility == .shown &&
+          !restoringHost &&
+          !identical(host, _deferTicking);
       host.updateLayer(
         visibility: visibility,
         ticking: ticking,
@@ -1388,15 +1395,20 @@ class MiniPlayerSession {
   }
 
   /// 展开的页面已完全盖住背景，与小窗层停止绘制过渡在同一帧换为实际页面；
-  /// 系统栏与亮度在交接后的下一帧恢复，不与交接落在同一帧
+  /// 详情页的动画、系统栏与亮度在交接后的下一帧恢复，不与交接落在同一帧
   void finishRestore() {
+    final host = _host?.state == MiniHostState.shown ? _host : null;
+    _deferTicking = host;
     _restoreStage = null;
     restoring.value = false;
     restoreRect.value = null;
-    final host = _host;
-    if (host != null && host.state == .shown) {
+    if (host != null) {
       host.presented?.reveal();
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (identical(_deferTicking, host)) {
+          _deferTicking = null;
+          _updateLayer();
+        }
         if (identical(_host, host) && host.state == .shown && !isActive) {
           host.page?.onMiniExpanded();
         }

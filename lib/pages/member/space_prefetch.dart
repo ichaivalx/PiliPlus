@@ -169,7 +169,10 @@ abstract final class MemberSpacePrefetch {
       subscription = miniPlayerSession.restoring.listen((restoring) {
         if (!restoring) {
           subscription.cancel();
-          _whenSettled(callback);
+          // 不与展开的交接落在同一帧
+          WidgetsBinding.instance.endOfFrame.then(
+            (_) => _whenSettled(callback),
+          );
         }
       });
     } else {
