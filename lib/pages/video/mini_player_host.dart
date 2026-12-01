@@ -254,17 +254,16 @@ mixin MiniPlayerHostMixin on State<VideoDetailPageV>, RouteAware
 
   @override
   Future<ui.Image?> renderMiniSnapshot() async {
-    final boundary = _pageBoundary;
-    if (!mounted || boundary == null) {
+    if (!mounted) {
       return null;
     }
-    try {
-      return await boundary.toImage(
-        pixelRatio: MediaQuery.devicePixelRatioOf(context),
-      );
-    } catch (_) {
-      return null;
+    // 截图留在 GPU 上（toImage 会回读到内存，整页需数十毫秒），光栅化任务排在
+    // 下一帧之前，等一帧后再开始过渡
+    final image = captureMiniSnapshot();
+    if (image != null) {
+      await WidgetsBinding.instance.endOfFrame;
     }
+    return image;
   }
 
   FocusNode? _playerFocusNode;
