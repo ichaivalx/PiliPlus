@@ -21,6 +21,11 @@ final miniPlayerDiagnostics = MiniPlayerDiagnostics._();
 class MiniPlayerDiagnostics with WidgetsBindingObserver {
   MiniPlayerDiagnostics._();
 
+  static late final DateTime _launchedAt;
+
+  /// 应用启动时调用，记录中的运行时长由此计算
+  static void init() => _launchedAt = DateTime.now();
+
   static const _tailUs = 1500000;
 
   /// release 下帧耗时约每秒上报一批，收集窗口结束后再等一批
@@ -179,6 +184,7 @@ class _Transition {
     final buffer = StringBuffer()
       ..writeln(
         '${time.toIso8601String()} $kind uptime=${_uptime()} '
+        'rss=${ProcessInfo.currentRss >> 20}MB '
         'semantics=$semantics touchExploration=$touchExploration '
         'routes=$routes hosts=$hosts '
         'processText=${ProcessTextCache.queries - queries}'
@@ -203,19 +209,9 @@ class _Transition {
     return buffer.toString();
   }
 
-  /// 进程运行时长，按 /proc 中进程的启动时刻（时钟节拍，100 Hz）计算
-  static String _uptime() {
-    try {
-      final stat = File('/proc/self/stat').readAsStringSync();
-      final fields = stat.substring(stat.lastIndexOf(')') + 2).split(' ');
-      final start = int.parse(fields[19]) / 100;
-      final now = double.parse(
-        File('/proc/uptime').readAsStringSync().split(' ').first,
-      );
-      final seconds = (now - start).round();
-      return '${seconds ~/ 3600}h${seconds % 3600 ~/ 60}m${seconds % 60}s';
-    } catch (_) {
-      return '?';
-    }
+  /// 应用启动至今
+  String _uptime() {
+    final elapsed = time.difference(MiniPlayerDiagnostics._launchedAt);
+    return '${elapsed.inHours}h${elapsed.inMinutes % 60}m';
   }
 }

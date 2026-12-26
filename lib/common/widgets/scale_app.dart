@@ -1,10 +1,11 @@
 import 'dart:async' show scheduleMicrotask;
 import 'dart:collection' show Queue;
-import 'dart:ui' show PointerDataPacket;
+import 'dart:ui' show DartPerformanceMode, PointerDataPacket;
 
 import 'package:PiliPlus/services/process_text_cache.dart';
 import 'package:flutter/gestures.dart' show PointerEventConverter;
 import 'package:flutter/rendering.dart' show RenderView, ViewConfiguration;
+import 'package:flutter/scheduler.dart' show PerformanceModeRequestHandle;
 import 'package:flutter/widgets.dart';
 
 /// ref https://github.com/LastMonopoly/scaled_app
@@ -26,6 +27,19 @@ class ScaledWidgetsFlutterBinding extends WidgetsFlutterBinding
   }
 
   double devicePixelRatioScaled = 0;
+
+  /// 框架只记录请求而不告知引擎（只在释放时恢复 balanced），页面转场期间
+  /// 实际从未推迟老年代 GC；其并行标记会与光栅化线程争用 CPU
+  @override
+  PerformanceModeRequestHandle? requestPerformanceMode(
+    DartPerformanceMode mode,
+  ) {
+    final handle = super.requestPerformanceMode(mode);
+    if (handle != null) {
+      platformDispatcher.requestDartPerformanceMode(mode);
+    }
+    return handle;
+  }
 
   static ScaledWidgetsFlutterBinding? _binding;
 

@@ -14,8 +14,10 @@ import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
 import 'package:PiliPlus/router/app_pages.dart';
 import 'package:PiliPlus/services/account_service.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
+import 'package:PiliPlus/services/frame_boost.dart';
 import 'package:PiliPlus/services/linked_playback/linked_playback.dart';
 import 'package:PiliPlus/services/logger.dart';
+import 'package:PiliPlus/services/mini_player/mini_player_diagnostics.dart';
 import 'package:PiliPlus/services/mini_player/mini_player_observer.dart';
 import 'package:PiliPlus/services/process_text_cache.dart';
 import 'package:PiliPlus/services/service_locator.dart';
@@ -206,6 +208,8 @@ void main() async {
 
   ProcessTextCache.prewarm();
   TouchExploration.init();
+  MiniPlayerDiagnostics.init();
+  WidgetsBinding.instance.addPostFrameCallback((_) => FrameBoost.init());
 
   linkedPlayback.init();
 
