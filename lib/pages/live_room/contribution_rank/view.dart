@@ -9,6 +9,7 @@ import 'package:PiliPlus/models/common/live/live_contribution_rank_type.dart';
 import 'package:PiliPlus/models_new/live/live_contribution_rank/item.dart';
 import 'package:PiliPlus/pages/live_room/contribution_rank/controller.dart';
 import 'package:PiliPlus/pages/member/widget/medal_widget.dart';
+import 'package:PiliPlus/services/mini_player/mini_player_session.dart';
 import 'package:PiliPlus/utils/color_utils.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
 import 'package:PiliPlus/utils/utils.dart';
@@ -114,13 +115,15 @@ class _ContributionRankTypeState extends State<_ContributionRankType>
   @override
   void initState() {
     super.initState();
-    _controller = Get.put(
-      ContributionRankController(
-        ruid: widget.ruid,
-        roomId: widget.roomId,
-        type: widget.type,
+    _controller = miniPlayerSession.bindToPage(
+      () => Get.put(
+        ContributionRankController(
+          ruid: widget.ruid,
+          roomId: widget.roomId,
+          type: widget.type,
+        ),
+        tag: '${widget.roomId}${widget.type.name}',
       ),
-      tag: '${widget.roomId}${widget.type.name}',
     );
   }
 

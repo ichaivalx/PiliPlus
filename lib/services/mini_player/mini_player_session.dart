@@ -290,10 +290,16 @@ class MiniPlayerSession {
   /// 随宿主释放
   T bindToDetail<T>(String heroTag, T Function() create) {
     final host = hosts.firstWhereOrNull((e) => e.heroTag == heroTag);
-    if (host == null) {
-      return create();
-    }
-    RouterReportManager.reportCurrentRoute(host.route);
+    return host == null ? create() : _bindTo(host.route, create);
+  }
+
+  /// 弹层中创建、随所在页面释放的控制器归属该页面：GetX 永久保留登记过依赖的
+  /// 路由，弹层路由又通过构建函数与主题引用着整个页面
+  T bindToPage<T>(T Function() create) =>
+      _bindTo(_routes.lastWhere((e) => e is PageRoute), create);
+
+  T _bindTo<T>(Route<dynamic> route, T Function() create) {
+    RouterReportManager.reportCurrentRoute(route);
     try {
       return create();
     } finally {

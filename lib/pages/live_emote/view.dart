@@ -11,6 +11,7 @@ import 'package:PiliPlus/models/common/image_type.dart';
 import 'package:PiliPlus/models_new/live/live_emote/datum.dart';
 import 'package:PiliPlus/models_new/live/live_emote/emoticon.dart';
 import 'package:PiliPlus/pages/live_emote/controller.dart';
+import 'package:PiliPlus/services/mini_player/mini_player_session.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -36,9 +37,11 @@ class _LiveEmotePanelState extends State<LiveEmotePanel>
   @override
   void initState() {
     super.initState();
-    _emotePanelController = Get.put(
-      LiveEmotePanelController(widget.roomId),
-      tag: widget.roomId.toString(),
+    _emotePanelController = miniPlayerSession.bindToPage(
+      () => Get.put(
+        LiveEmotePanelController(widget.roomId),
+        tag: widget.roomId.toString(),
+      ),
     );
   }
 
