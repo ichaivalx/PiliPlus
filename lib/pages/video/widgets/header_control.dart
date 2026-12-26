@@ -414,7 +414,7 @@ class HeaderControlState extends State<HeaderControl>
       (context, setState) => Padding(
         padding: const EdgeInsets.all(12),
         child: Material(
-          clipBehavior: Clip.hardEdge,
+          clipBehavior: Clip.antiAlias,
           color: Theme.of(context).colorScheme.surface,
           borderRadius: const BorderRadius.all(Radius.circular(12)),
           child: const LinkedPlaybackPanel(
@@ -434,7 +434,7 @@ class HeaderControlState extends State<HeaderControl>
         return Padding(
           padding: const EdgeInsets.all(12),
           child: Material(
-            clipBehavior: Clip.hardEdge,
+            clipBehavior: Clip.antiAlias,
             color: theme.colorScheme.surface,
             borderRadius: const BorderRadius.all(Radius.circular(12)),
             child: ListView(
@@ -992,7 +992,7 @@ class HeaderControlState extends State<HeaderControl>
         return Padding(
           padding: const EdgeInsets.all(12),
           child: Material(
-            clipBehavior: Clip.hardEdge,
+            clipBehavior: Clip.antiAlias,
             color: theme.colorScheme.surface,
             borderRadius: const BorderRadius.all(Radius.circular(12)),
             child: CustomScrollView(
@@ -1086,7 +1086,7 @@ class HeaderControlState extends State<HeaderControl>
         return Padding(
           padding: const EdgeInsets.all(12),
           child: Material(
-            clipBehavior: Clip.hardEdge,
+            clipBehavior: Clip.antiAlias,
             color: theme.colorScheme.surface,
             borderRadius: const BorderRadius.all(Radius.circular(12)),
             child: CustomScrollView(
@@ -1177,7 +1177,7 @@ class HeaderControlState extends State<HeaderControl>
         return Padding(
           padding: const EdgeInsets.all(12),
           child: Material(
-            clipBehavior: Clip.hardEdge,
+            clipBehavior: Clip.antiAlias,
             color: colorScheme.surface,
             borderRadius: const BorderRadius.all(Radius.circular(12)),
             child: Column(
@@ -1417,7 +1417,7 @@ class HeaderControlState extends State<HeaderControl>
         return Padding(
           padding: const EdgeInsets.all(12),
           child: Material(
-            clipBehavior: Clip.hardEdge,
+            clipBehavior: Clip.antiAlias,
             color: theme.colorScheme.surface,
             borderRadius: const BorderRadius.all(Radius.circular(12)),
             child: Padding(
@@ -1612,7 +1612,7 @@ class HeaderControlState extends State<HeaderControl>
             Expanded(
               child: Material(
                 type: .transparency,
-                clipBehavior: .hardEdge,
+                clipBehavior: .antiAlias,
                 borderRadius: const BorderRadius.vertical(
                   bottom: Radius.circular(12),
                 ),

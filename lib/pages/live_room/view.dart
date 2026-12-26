@@ -486,7 +486,7 @@ class _LiveRoomPageState extends State<LiveRoomPage>
       showModalBottomSheet(
         context: context,
         useSafeArea: true,
-        clipBehavior: .hardEdge,
+        clipBehavior: .antiAlias,
         isScrollControlled: true,
         constraints: const BoxConstraints(),
         builder: (context) => ModalBottomSheetLayout.all(

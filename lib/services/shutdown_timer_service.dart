@@ -355,7 +355,7 @@ class ShutdownTimerService {
         return Padding(
           padding: const .all(12),
           child: Material(
-            clipBehavior: .hardEdge,
+            clipBehavior: .antiAlias,
             color: theme.colorScheme.surface,
             borderRadius: const .all(.circular(12)),
             child: ListView(
