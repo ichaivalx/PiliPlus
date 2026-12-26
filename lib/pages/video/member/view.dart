@@ -466,6 +466,7 @@ class _HorizontalMemberPageState extends State<HorizontalMemberPage> {
       type: ImageType.avatar,
       width: 70,
       height: 70,
+      originalSize: true,
     ),
   );
 }

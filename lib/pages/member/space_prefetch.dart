@@ -194,7 +194,7 @@ abstract final class MemberSpacePrefetch {
           PendantAvatar.showDecorate && (pendantImage?.isNotEmpty ?? false)
           ? kAvatarSize - 12
           : kAvatarSize;
-      precacheNetworkImg(context, face, width: size, type: .avatar);
+      precacheNetworkImg(context, face, width: size, originalSize: true);
       precacheNetworkImg(
         context,
         pendantImage,

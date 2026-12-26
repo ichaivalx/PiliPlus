@@ -613,6 +613,7 @@ class UserInfoCard extends StatelessWidget {
       vipStatus: card.vip?.status,
       pendantImage: pendant,
       roomId: live?.liveStatus == 1 ? live!.roomid : null,
+      originalSize: true,
       onTap: () => PageUtils.imageView(
         tag: hashCode.toString(),
         imgList: [SourceModel(url: card.face.http2https)],

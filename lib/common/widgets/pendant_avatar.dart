@@ -23,6 +23,7 @@ class PendantAvatar extends StatelessWidget {
     this.liveBottom,
     this.liveFontSize,
     this.onTap,
+    this.originalSize = false,
   }) : preferredSize = size,
        badgeSize = badgeSize ?? size / 3,
        badgeType = officialType == null || officialType < 0
@@ -47,6 +48,9 @@ class PendantAvatar extends StatelessWidget {
   final double? liveBottom;
   final double? liveFontSize;
   final VoidCallback? onTap;
+
+  /// 点击后看头像大图时使用，见 [NetworkImgLayer.originalSize]
+  final bool originalSize;
 
   @override
   Widget build(BuildContext context) {
@@ -75,6 +79,7 @@ class PendantAvatar extends StatelessWidget {
       width: size,
       height: size,
       type: ImageType.avatar,
+      originalSize: originalSize,
     );
     if (onTap != null) {
       avatar = GestureDetector(
