@@ -49,6 +49,7 @@ import 'package:PiliPlus/pages/video/post_panel/view.dart';
 import 'package:PiliPlus/pages/video/send_danmaku/view.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/models/data_source.dart';
+import 'package:PiliPlus/plugin/pl_player/models/data_status.dart';
 import 'package:PiliPlus/plugin/pl_player/models/heart_beat_type.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_status.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
@@ -763,11 +764,12 @@ class VideoDetailController extends GetxController
     Duration? seek = linkedLoad?.position ?? defaultST ?? playedTime;
     if (seek == .zero) seek = null;
     seek ??= getFirstSegment();
+    final source = _openedSource = isFileSource
+        ? FileSource.fromEntry(entry)
+        : NetworkSource(videoSource: videoUrl!, audioSource: audioUrl);
     try {
       await plPlayerController.setDataSource(
-        isFileSource
-            ? FileSource.fromEntry(entry)
-            : NetworkSource(videoSource: videoUrl!, audioSource: audioUrl),
+        source,
         seekTo: seek,
         duration: data.timeLength == null
             ? null
@@ -802,6 +804,38 @@ class VideoDetailController extends GetxController
 
     if (isClosed) return;
 
+    _onPlayerReady();
+  }
+
+  /// 本页最近打开的片源，换内容时清除
+  DataSource? _openedSource;
+
+  /// 返回本页时恢复播放：离开期间没有其他页面打开过片源时直接续用，否则重新
+  /// 加载；联动播放需要与对端重新对齐，仍重新加载
+  void restorePlayer({required bool autoplay}) {
+    if (_openedSource == null ||
+        !identical(plPlayerController.dataSource, _openedSource) ||
+        !plPlayerController.dataStatus.loaded ||
+        linkedPlayback.enabled.value) {
+      playerInit(autoplay: autoplay);
+      return;
+    }
+    linkedPlayback.resume(_linkedContent, const VideoLinkedTarget());
+    videoState.value = true;
+    // 离开期间在听音频页继续播放过时，接着其进度
+    if (playedTime case final time?
+        when (time.inMilliseconds - plPlayerController.positionInMilliseconds)
+                .abs() >
+            1000) {
+      plPlayerController.seekTo(time);
+    }
+    if (autoplay) {
+      plPlayerController.autoplay();
+    }
+    _onPlayerReady();
+  }
+
+  void _onPlayerReady() {
     if (plPlayerController.enableBlock) {
       initSkip();
     }
@@ -1399,6 +1433,7 @@ class VideoDetailController extends GetxController
       cacheLocalProgress();
     }
 
+    _openedSource = null;
     playedTime = null;
     defaultST = null;
     videoUrl = null;
