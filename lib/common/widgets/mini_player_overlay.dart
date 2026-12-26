@@ -1563,7 +1563,6 @@ class _MiniVideo extends StatelessWidget {
           src: cover,
           width: constraints.maxWidth,
           height: constraints.maxHeight,
-          quality: 60,
           borderRadius: BorderRadius.zero,
         ),
       );
