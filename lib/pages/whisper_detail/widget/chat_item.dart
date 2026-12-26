@@ -633,7 +633,6 @@ class ChatItem extends StatelessWidget {
       width: width,
       height: width * ratio,
       src: url,
-      originalSize: true,
     );
     if (ratio <= Style.imgMaxRatio) {
       child = fromHero(

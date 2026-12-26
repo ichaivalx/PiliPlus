@@ -194,13 +194,8 @@ abstract final class MemberSpacePrefetch {
           PendantAvatar.showDecorate && (pendantImage?.isNotEmpty ?? false)
           ? kAvatarSize - 12
           : kAvatarSize;
-      precacheNetworkImg(context, face, width: size, originalSize: true);
-      precacheNetworkImg(
-        context,
-        pendantImage,
-        width: size * 1.75,
-        type: .emote,
-      );
+      precacheNetworkImg(context, face, width: size);
+      precacheNetworkImg(context, pendantImage, width: size * 1.75);
     }
     final padding = MediaQuery.viewPaddingOf(context);
     final width = MediaQuery.widthOf(context) - padding.horizontal;

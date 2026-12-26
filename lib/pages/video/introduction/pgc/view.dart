@@ -182,7 +182,6 @@ class _PgcIntroPageState extends State<PgcIntroPage> {
               width: 115,
               height: 153,
               src: item.cover!,
-              originalSize: true,
             ),
           ),
         ),

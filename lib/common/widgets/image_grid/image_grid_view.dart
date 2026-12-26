@@ -258,7 +258,6 @@ class ImageGridView extends StatelessWidget {
                   borderRadius: borderRadius,
                   alignment: item.isLongPic ? .topCenter : .center,
                   isCacheWidth: item.width <= item.height,
-                  originalSize: true,
                   placeHolder: () => placeHolder,
                 ),
                 if (item.isLivePhoto)

@@ -35,9 +35,9 @@ class NetworkImgLayer extends StatelessWidget {
     this.fit = .cover,
     this.alignment = .center,
     this.isCacheWidth = true,
-    this.originalSize = false,
   }) : width = null,
-       height = null;
+       height = null,
+       originalSize = false;
 
   final String? src;
   final double? width;
@@ -51,25 +51,9 @@ class NetworkImgLayer extends StatelessWidget {
   final Alignment alignment;
   final bool isCacheWidth;
 
-  /// 点击后看大图的图片：地址与看大图时先显示的低质量图一致，直接命中缓存
+  /// 点击后看大图的头像不按显示宽度请求：地址与看大图时先显示的低质量图一致，
+  /// 直接命中缓存
   final bool originalSize;
-
-  /// 图片地址；封面等与头像按显示宽度请求，表情与挂件（[ImageType.emote]）仍取
-  /// 原尺寸
-  static String urlOf(
-    BuildContext context,
-    String src, {
-    required double width,
-    ImageType type = .def,
-    int quality = 10,
-  }) => type == .emote
-      ? ImageUtils.thumbnailUrl(src, quality: quality)
-      : ImageUtils.sizedThumbnailUrl(
-          src,
-          quality: quality,
-          width: width * MediaQuery.devicePixelRatioOf(context),
-          isAvatar: type == .avatar,
-        );
 
   static Color? reduceLuxColor = Pref.reduceLuxColor;
   static bool reduce = false;
@@ -79,21 +63,7 @@ class NetworkImgLayer extends StatelessWidget {
     final isEmote = type == .emote;
     final isAvatar = type == .avatar;
     if (src?.isNotEmpty == true) {
-      Widget child = width == null && _isSized
-          ? LayoutBuilder(
-              builder: (context, constraints) => _buildImage(
-                context,
-                isEmote: isEmote,
-                isAvatar: isAvatar,
-                width: constraints.maxWidth,
-              ),
-            )
-          : _buildImage(
-              context,
-              isEmote: isEmote,
-              isAvatar: isAvatar,
-              width: width,
-            );
+      Widget child = _buildImage(context, isEmote: isEmote, isAvatar: isAvatar);
       if (isEmote) {
         return child;
       } else if (isAvatar) {
@@ -107,20 +77,16 @@ class NetworkImgLayer extends StatelessWidget {
     }
   }
 
-  bool get _isSized => type != .emote && isCacheWidth && !originalSize;
-
   Widget _buildImage(
     BuildContext context, {
     required bool isEmote,
     required bool isAvatar,
-    required double? width,
   }) {
-    final imageUrl = _isSized
-        ? urlOf(
-            context,
+    final width = this.width;
+    final imageUrl = isAvatar && width != null && !originalSize
+        ? ImageUtils.avatarUrl(
             src!,
-            width: width!,
-            type: type,
+            width: width * MediaQuery.devicePixelRatioOf(context),
             quality: quality,
           )
         : ImageUtils.thumbnailUrl(src, quality: quality);

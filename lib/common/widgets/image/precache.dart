@@ -1,5 +1,3 @@
-import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
-import 'package:PiliPlus/models/common/image_type.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
 import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:flutter/widgets.dart';
@@ -27,17 +25,13 @@ void precacheNetworkImg(
   BuildContext context,
   String? src, {
   required double width,
-  ImageType type = .def,
-  bool originalSize = false,
 }) {
   if (src == null || src.isEmpty) {
     return;
   }
   precacheNetworkImage(
     context,
-    originalSize
-        ? ImageUtils.thumbnailUrl(src, quality: 10)
-        : NetworkImgLayer.urlOf(context, src, width: width, type: type),
+    ImageUtils.thumbnailUrl(src, quality: 10),
     width: width,
   );
 }

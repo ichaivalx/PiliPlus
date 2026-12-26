@@ -420,7 +420,6 @@ class _MusicDetailPageState extends CommonDynPageState<MusicDetailPage> {
                       src: item.mvCover,
                       width: 80,
                       height: 80,
-                      originalSize: true,
                     ),
                   ),
                 ),
