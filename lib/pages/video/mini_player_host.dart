@@ -326,7 +326,7 @@ mixin MiniPlayerHostMixin on State<VideoDetailPageV>, RouteAware
       'cover': ctr.cover.value,
       'title': miniTitle,
       'videoType': ctr.videoType,
-      'isVertical': ctr.isVertical.value,
+      'dimension': ?ctr.dimension,
       // 对应 `CommonIntroController.onInit`，重新打开时保留本次的稍后再看操作
       'viewLater': introController.hasLater.value,
       if (ctr.isPlayAll) ...{

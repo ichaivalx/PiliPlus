@@ -66,7 +66,7 @@ class MemberController extends CommonDataController<SpaceData, SpaceData?>
 
   final fromViewAid = Get.parameters['from_view_aid'];
 
-  final scrollKey = GlobalKey<ExtendedNestedScrollViewState>();
+  final nestedKey = GlobalKey<ExtendedNestedScrollViewState>();
 
   /// 进入时仍在进行的预取请求，首次加载时取用
   Future<LoadingState<SpaceData>>? _prefetched;
@@ -309,7 +309,7 @@ class MemberController extends CommonDataController<SpaceData, SpaceData?>
 
   void onTapTab(int value) {
     if (tabController?.indexIsChanging == false) {
-      scrollKey.currentState?.animToTop();
+      nestedKey.currentState?.animToTop();
     }
   }
 

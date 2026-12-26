@@ -1,21 +1,19 @@
-import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
 import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:flutter/widgets.dart';
+import 'package:piliplus_share/resize_image/resize_image_provider.dart';
 
-/// 预先下载并解码图片，之后显示时直接命中图片缓存；[url] 与解码尺寸需与
-/// 显示时的 `CachedNetworkImage` 一致
+/// 预先下载并解码图片，之后显示时直接命中图片缓存；[url] 与 [width] 需与
+/// 显示时的 `CachedNetworkImage` 一致（默认按显示宽度解码）
 void precacheNetworkImage(
   BuildContext context,
   String url, {
-  int? cacheWidth,
-  int? cacheHeight,
+  required double width,
 }) {
   precacheImage(
-    ResizeImage.resizeIfNeeded(
-      cacheWidth,
-      cacheHeight,
+    ResizeImageExt(
       CachedNetworkImageProvider(url, cacheKey: url),
+      width: width,
     ),
     context,
     onError: (_, _) {},
@@ -27,16 +25,13 @@ void precacheNetworkImg(
   BuildContext context,
   String? src, {
   required double width,
-  required double height,
 }) {
   if (src == null || src.isEmpty) {
     return;
   }
-  final byWidth = width <= height;
   precacheNetworkImage(
     context,
-    ImageUtils.thumbnailUrl(src),
-    cacheWidth: byWidth ? width.cacheSize(context) : null,
-    cacheHeight: byWidth ? null : height.cacheSize(context),
+    ImageUtils.thumbnailUrl(src, quality: 10),
+    width: width,
   );
 }

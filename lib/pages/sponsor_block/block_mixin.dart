@@ -222,7 +222,7 @@ mixin BlockMixin on GetxController {
     }
   }
 
-  Future<void>? seekTo(Duration duration);
+  Future<void>? onSeek(Duration duration);
 
   void _skipToast(SegmentModel item) {
     if (autoPlay && Pref.blockToast) {
@@ -237,7 +237,7 @@ mixin BlockMixin on GetxController {
     // 跟随联动播放时进度由主控决定
     if (linkedPlayback.isFollowing) return;
     try {
-      await seekTo(Duration(milliseconds: item.segment.$2));
+      await onSeek(Duration(milliseconds: item.segment.$2));
       if (isSkip) {
         _skipToast(item);
       } else {

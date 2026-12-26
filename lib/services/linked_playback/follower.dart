@@ -983,6 +983,7 @@ class FollowerSession {
           'subId': [content.cid],
           'itemType': 1,
           'from': PlaylistSource.UP_ARCHIVE,
+          'offline': false,
           LinkedArgs.open: true,
         };
         if (replace) {

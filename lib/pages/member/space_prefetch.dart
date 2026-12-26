@@ -10,10 +10,9 @@ import 'package:PiliPlus/models_new/space/space/card.dart';
 import 'package:PiliPlus/models_new/space/space/data.dart';
 import 'package:PiliPlus/models_new/space/space/images.dart';
 import 'package:PiliPlus/models_new/video/video_detail/data.dart';
-import 'package:PiliPlus/pages/member/widget/header_layout_widget.dart';
+import 'package:PiliPlus/pages/member/widget/profile_layout.dart';
 import 'package:PiliPlus/pages/member_opus/widgets/opus_grid.dart';
 import 'package:PiliPlus/services/mini_player/mini_player_session.dart';
-import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/extension/string_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/grid.dart';
@@ -195,17 +194,13 @@ abstract final class MemberSpacePrefetch {
           PendantAvatar.showDecorate && (pendantImage?.isNotEmpty ?? false)
           ? kAvatarSize - 12
           : kAvatarSize;
-      precacheNetworkImg(context, face, width: size, height: size);
-      precacheNetworkImg(
-        context,
-        pendantImage,
-        width: size * 1.75,
-        height: size * 1.75,
-      );
+      precacheNetworkImg(context, face, width: size);
+      precacheNetworkImg(context, pendantImage, width: size * 1.75);
     }
-    final width = MediaQuery.widthOf(context);
-    final isPortrait = width < 600;
-    if (json['images'] case final Map<String, dynamic> images when isPortrait) {
+    final padding = MediaQuery.viewPaddingOf(context);
+    final width = MediaQuery.widthOf(context) - padding.horizontal;
+    if (json['images'] case final Map<String, dynamic> images
+        when MediaQuery.isPortraitOf(context)) {
       final SpaceImages(:imgUrl, :nightImgurl, :collectionTopSimple) =
           SpaceImages.fromJson(images);
       final imgUrls = collectionTopSimple?.top?.imgUrls;
@@ -218,31 +213,29 @@ abstract final class MemberSpacePrefetch {
       precacheNetworkImage(
         context,
         ImageUtils.thumbnailUrl(header),
-        cacheWidth: width.cacheSize(context),
+        width: width,
       );
     }
     if (json['archive'] case final Map<String, dynamic> archive) {
-      final padding = MediaQuery.viewPaddingOf(context);
       final grid =
           OpusGridDelegate(
             crossAxisSpacing: Style.cardSpace,
             maxCrossAxisExtent: Grid.smallCardWidth,
             childAspectRatio: Style.aspectRatio,
           ).calcCrossAxisCount(
-            BoxConstraints(
-              maxWidth: width - padding.horizontal - 2 * Style.safeSpace,
-            ),
+            BoxConstraints(maxWidth: width - 2 * Style.safeSpace),
           );
-      final coverWidth = grid.childCrossAxisExtent;
-      final count = isPortrait ? grid.crossAxisCount * 2 : grid.crossAxisCount;
-      for (final item
-          in Archive.fromJson(archive).item?.take(count) ?? const []) {
-        precacheNetworkImg(
-          context,
-          item.cover,
-          width: coverWidth,
-          height: coverWidth / Style.aspectRatio,
-        );
+      final count = grid.crossAxisExtent < 600
+          ? grid.crossAxisCount * 2
+          : grid.crossAxisCount;
+      if (Archive.fromJson(archive).item case final items?) {
+        for (final item in items.take(count)) {
+          precacheNetworkImg(
+            context,
+            item.cover,
+            width: grid.childCrossAxisExtent,
+          );
+        }
       }
     }
   }

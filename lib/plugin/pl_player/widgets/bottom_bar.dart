@@ -15,7 +15,6 @@ class PlayerBottomBar extends StatelessWidget {
   const PlayerBottomBar({
     super.key,
     required this.controller,
-    required this.isFullScreen,
     required this.leading,
     required this.extra,
   });
@@ -25,7 +24,6 @@ class PlayerBottomBar extends StatelessWidget {
   static const double _height = 34;
 
   final PlPlayerController controller;
-  final bool isFullScreen;
 
   /// 播放暂停与时间
   final List<Widget> leading;
@@ -40,10 +38,7 @@ class PlayerBottomBar extends StatelessWidget {
           width: width,
           height: _height,
           tooltip: '定时关闭',
-          onTap: () => shutdownTimerService.showScheduleExitDialog(
-            context,
-            isFullScreen: isFullScreen,
-          ),
+          onTap: () => shutdownTimerService.showScheduleExitDialog(context),
           icon: Align(
             alignment: Alignment.centerRight,
             child: FittedBox(

@@ -19,7 +19,7 @@ class LinkedPlaybackPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return SimpleScaffold(
       appBar: AppBar(title: const Text('联动播放')),
-      body: const ViewSafeArea(child: LinkedPlaybackPanel()),
+      body: const ViewSafeArea.horizontal(child: LinkedPlaybackPanel()),
     );
   }
 }

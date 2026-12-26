@@ -6,6 +6,7 @@ import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_status.dart';
+import 'package:PiliPlus/plugin/pl_player/widgets/simple_video_texture.dart';
 import 'package:PiliPlus/services/frame_boost.dart';
 import 'package:PiliPlus/services/mini_player/mini_player_diagnostics.dart';
 import 'package:PiliPlus/services/mini_player/mini_player_host_layer.dart';
@@ -18,7 +19,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:media_kit_video/media_kit_video.dart';
 
 /// 应用内小窗，仅负责展示与手势，状态由 [miniPlayerSession] 驱动
 class AppMiniPlayerOverlay extends StatefulWidget {

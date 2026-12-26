@@ -5,7 +5,7 @@ import 'package:PiliPlus/common/widgets/dynamic_sliver_app_bar/dynamic_sliver_ap
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/models/common/member/tab_type.dart';
 import 'package:PiliPlus/models/common/member/user_info_type.dart';
-import 'package:PiliPlus/pages/member/widget/header_layout_widget.dart';
+import 'package:PiliPlus/pages/member/widget/profile_layout.dart';
 import 'package:PiliPlus/pages/member_opus/widgets/opus_grid.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -69,7 +69,6 @@ class _HomeArchiveSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = ColorScheme.of(context).onInverseSurface;
-    final rows = MediaQuery.widthOf(context) < 600 ? 2 : 1;
     final gridDelegate = OpusGridDelegate(
       mainAxisSpacing: Style.cardSpace,
       crossAxisSpacing: Style.cardSpace,
@@ -124,7 +123,7 @@ class _HomeArchiveSkeleton extends StatelessWidget {
                 return Column(
                   spacing: Style.cardSpace,
                   children: List.filled(
-                    rows,
+                    info.crossAxisExtent < 600 ? 2 : 1,
                     Row(
                       spacing: Style.cardSpace,
                       children: List.filled(info.crossAxisCount, card),
@@ -190,62 +189,22 @@ class _UserInfoSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = ColorScheme.of(context);
     final color = colorScheme.onInverseSurface;
-    final isPortrait = MediaQuery.widthOf(context) < 600;
-    final avatar = _buildAvatar(colorScheme, color);
-    final left = _buildLeft(color);
-    final right = _buildRight(colorScheme, color);
-    return ViewSafeArea(
+    final isPortrait = MediaQuery.isPortraitOf(context);
+    return ViewSafeArea.horizontal(
       top: !isPortrait,
-      child: isPortrait
-          ? Column(
-              mainAxisSize: .min,
-              crossAxisAlignment: .start,
-              children: [
-                HeaderLayoutWidget(
-                  header: SizedBox(
-                    width: .infinity,
-                    height: kHeaderHeight,
-                    child: ColoredBox(color: color),
-                  ),
-                  avatar: avatar,
-                  actions: right,
-                ),
-                const SizedBox(height: 5),
-                ...left,
-                const SizedBox(height: 5),
-              ],
-            )
-          : Column(
-              mainAxisSize: .min,
-              crossAxisAlignment: .start,
-              children: [
-                const SizedBox(height: kToolbarHeight),
-                Row(
-                  children: [
-                    const SizedBox(width: 20),
-                    Padding(
-                      padding: const .symmetric(vertical: 10),
-                      child: avatar,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      flex: 5,
-                      child: Column(
-                        mainAxisSize: .min,
-                        crossAxisAlignment: .start,
-                        children: [
-                          const SizedBox(height: 10),
-                          ...left,
-                          const SizedBox(height: 5),
-                        ],
-                      ),
-                    ),
-                    Expanded(flex: 3, child: right),
-                    const SizedBox(width: 20),
-                  ],
-                ),
-              ],
-            ),
+      child: ProfileLayout(
+        header: isPortrait ? ColoredBox(color: color) : null,
+        avatar: _buildAvatar(colorScheme, color),
+        actions: _buildRight(colorScheme, color),
+        userInfo: Padding(
+          padding: const .symmetric(horizontal: 20),
+          child: Column(
+            crossAxisAlignment: .start,
+            children: _buildLeft(color),
+          ),
+        ),
+        prInfo: null,
+      ),
     );
   }
 
@@ -259,7 +218,7 @@ class _UserInfoSkeleton extends StatelessWidget {
         padding: const .all(2),
         child: DecoratedBox(
           decoration: BoxDecoration(color: color, shape: .circle),
-          child: const SizedBox.square(dimension: kAvatarSize),
+          child: const SizedBox.expand(),
         ),
       ),
     );
@@ -267,27 +226,24 @@ class _UserInfoSkeleton extends StatelessWidget {
 
   /// 名字、签名与其他信息；名字的行高对应 `UserInfoCard._buildName`
   static List<Widget> _buildLeft(Color color) => [
-    Padding(
-      padding: const .symmetric(horizontal: 20),
-      child: ColoredBox(
-        color: color,
-        child: const SizedBox(
-          width: 120,
-          child: Text(
-            '',
-            strutStyle: StrutStyle(
-              height: 1,
-              leading: 0,
-              fontSize: 17,
-              fontWeight: .bold,
-            ),
-            style: TextStyle(height: 1, fontSize: 17, fontWeight: .bold),
+    ColoredBox(
+      color: color,
+      child: const SizedBox(
+        width: 120,
+        child: Text(
+          '',
+          strutStyle: StrutStyle(
+            height: 1,
+            leading: 0,
+            fontSize: 17,
+            fontWeight: .bold,
           ),
+          style: TextStyle(height: 1, fontSize: 17, fontWeight: .bold),
         ),
       ),
     ),
     Padding(
-      padding: const .only(left: 20, top: 8, right: 20),
+      padding: const .only(top: 6),
       child: ColoredBox(
         color: color,
         child: const SizedBox(
@@ -297,18 +253,22 @@ class _UserInfoSkeleton extends StatelessWidget {
       ),
     ),
     Padding(
-      padding: const .only(left: 20, top: 8, right: 20),
+      padding: const .only(top: 8),
       child: ColoredBox(
         color: color,
         child: const SizedBox(
           width: 150,
-          child: Text('', style: TextStyle(fontSize: 12)),
+          child: Text(
+            '',
+            strutStyle: StrutStyle(height: 1, leading: 0, fontSize: 12),
+            style: TextStyle(height: 1, fontSize: 12),
+          ),
         ),
       ),
     ),
   ];
 
-  /// 数据与按钮，高度对应 `UserInfoCard._buildRight`
+  /// 数据与按钮，高度对应 `UserInfoCard._buildActions`
   Widget _buildRight(ColorScheme colorScheme, Color color) => Column(
     spacing: 5,
     mainAxisSize: .min,
