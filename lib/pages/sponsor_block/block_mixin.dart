@@ -83,10 +83,12 @@ mixin BlockMixin on GetxController {
   Future<void> initSkip({bool opened = false}) async {
     if (isClosed) return;
     if (_segmentList.isNotEmpty) {
-      _blockListener?.cancel();
+      cancelBlockListener();
       if (!opened) {
         await player?.stream.buffer.first;
         if (isClosed) return;
+        // 等待期间其他调用可能已建立监听
+        cancelBlockListener();
       }
       _blockListener = player?.stream.position.listen(_onPosChanged);
     }

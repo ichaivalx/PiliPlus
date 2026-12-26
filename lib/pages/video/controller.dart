@@ -864,11 +864,12 @@ class VideoDetailController extends GetxController
     }
     linkedPlayback.resume(_linkedContent, const VideoLinkedTarget());
     videoState.value = true;
-    // 离开期间在听音频页继续播放过时，接着其进度
+    // 离开期间在听音频页继续播放过时，接着其进度；为零时没有进度
     if (playedTime case final time?
-        when (time.inMilliseconds - plPlayerController.positionInMilliseconds)
-                .abs() >
-            1000) {
+        when time != .zero &&
+            (time.inMilliseconds - plPlayerController.positionInMilliseconds)
+                    .abs() >
+                1000) {
       plPlayerController.seekTo(time);
     }
     if (autoplay) {

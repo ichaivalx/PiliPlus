@@ -377,7 +377,6 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
     final isPart = videoDetail.hasParts;
     final isPgc = !videoDetailController.isUgc;
     final isPlayAll = videoDetailController.isPlayAll;
-    final anySeason = isSeason || isPart || isPgc || isPlayAll;
     final isFullScreen = this.isFullScreen;
     // TODO(dom): refa
     const double widgetWidth = 42; // isLandscape && isFullScreen ? 42 : 35;
