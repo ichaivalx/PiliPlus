@@ -53,7 +53,8 @@ class _LivePageState extends State<LivePage>
   Widget build(BuildContext context) {
     super.build(context);
     return Container(
-      clipBehavior: Clip.hardEdge,
+      // 非抗锯齿的圆角裁剪在 Skia 下每帧由 CPU 生成遮罩并上传
+      clipBehavior: Clip.antiAlias,
       margin: const EdgeInsets.symmetric(horizontal: Style.safeSpace),
       decoration: const BoxDecoration(borderRadius: Style.mdRadius),
       child: refreshIndicator(

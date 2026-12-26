@@ -32,7 +32,8 @@ class _RcmdPageState extends State<RcmdPage>
     super.build(context);
     final colorScheme = ColorScheme.of(context);
     final child = Container(
-      clipBehavior: .hardEdge,
+      // 非抗锯齿的圆角裁剪在 Skia 下每帧由 CPU 生成遮罩并上传
+      clipBehavior: .antiAlias,
       margin: const .symmetric(horizontal: Style.safeSpace),
       decoration: const BoxDecoration(borderRadius: Style.mdRadius),
       child: refreshIndicator(

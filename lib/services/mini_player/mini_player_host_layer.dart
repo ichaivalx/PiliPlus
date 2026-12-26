@@ -163,8 +163,10 @@ class MiniPlayerHostEntry extends ChangeNotifier {
 
   void presentationChanged() => presentation.notify();
 
+  /// 释放时详情页路由仍被 GetX 的路由记录持有，不再经由本宿主持有页面
   @override
   void dispose() {
+    _page = null;
     presentation.dispose();
     super.dispose();
   }
