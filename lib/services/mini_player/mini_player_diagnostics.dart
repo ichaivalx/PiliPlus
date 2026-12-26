@@ -2,10 +2,11 @@ import 'dart:async' show Timer;
 import 'dart:convert' show utf8;
 import 'dart:developer' show Timeline;
 import 'dart:io';
-import 'dart:ui' show FramePhase, FrameTiming, PlatformDispatcher;
+import 'dart:ui' show FramePhase, FrameTiming;
 
 import 'package:PiliPlus/services/mini_player/mini_player_session.dart';
 import 'package:PiliPlus/services/process_text_cache.dart';
+import 'package:PiliPlus/services/touch_exploration.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
@@ -143,8 +144,7 @@ class _Transition {
   _Transition(this.kind, this.startUs)
     : time = DateTime.now(),
       semantics = SemanticsBinding.instance.semanticsEnabled,
-      accessibleNavigation =
-          PlatformDispatcher.instance.accessibilityFeatures.accessibleNavigation,
+      touchExploration = TouchExploration.enabled.value,
       routes = miniPlayerSession.routeCount,
       hosts = miniPlayerSession.hosts.length,
       queries = ProcessTextCache.queries,
@@ -154,7 +154,7 @@ class _Transition {
   final int startUs;
   final DateTime time;
   final bool semantics;
-  final bool accessibleNavigation;
+  final bool touchExploration;
   final int routes;
   final int hosts;
   final int queries;
@@ -179,7 +179,7 @@ class _Transition {
     final buffer = StringBuffer()
       ..writeln(
         '${time.toIso8601String()} $kind uptime=${_uptime()} '
-        'semantics=$semantics accessibleNavigation=$accessibleNavigation '
+        'semantics=$semantics touchExploration=$touchExploration '
         'routes=$routes hosts=$hosts '
         'processText=${ProcessTextCache.queries - queries}'
         '/${ProcessTextCache.misses - misses} '

@@ -12,6 +12,7 @@ class MainActivity : AudioServiceActivity() {
         super.configureFlutterEngine(flutterEngine)
         LinkedPlaybackService.register(this, flutterEngine)
         CalibrationRecorder.register(this, flutterEngine)
+        TouchExploration.register(this, flutterEngine)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {

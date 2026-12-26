@@ -19,6 +19,7 @@ import 'package:PiliPlus/services/logger.dart';
 import 'package:PiliPlus/services/mini_player/mini_player_observer.dart';
 import 'package:PiliPlus/services/process_text_cache.dart';
 import 'package:PiliPlus/services/service_locator.dart';
+import 'package:PiliPlus/services/touch_exploration.dart';
 import 'package:PiliPlus/utils/cache_manager.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/desktop/blackout.dart';
@@ -204,6 +205,7 @@ void main() async {
   }
 
   ProcessTextCache.prewarm();
+  TouchExploration.init();
 
   linkedPlayback.init();
 
@@ -369,9 +371,24 @@ class MyApp extends StatelessWidget {
         builder(context, AppMiniPlayerOverlay(child: child!));
   }
 
-  static Widget _builder(BuildContext context, Widget? child) {
+  static Widget _builder(BuildContext context, Widget? child) =>
+      ValueListenableBuilder(
+        valueListenable: TouchExploration.enabled,
+        builder: _buildApp,
+        child: child,
+      );
+
+  static Widget _buildApp(
+    BuildContext context,
+    bool touchExploration,
+    Widget? child,
+  ) {
     final uiScale = Pref.uiScale;
-    final mediaQuery = MediaQuery.of(context);
+    var mediaQuery = MediaQuery.of(context);
+    if (Platform.isAndroid) {
+      // 引擎在任意无障碍服务读取界面节点时即视为读屏
+      mediaQuery = mediaQuery.copyWith(accessibleNavigation: touchExploration);
+    }
     final textScaler = TextScaler.linear(Pref.defaultTextScale);
     if (uiScale != 1.0) {
       child = MediaQuery(
@@ -407,7 +424,7 @@ class MyApp extends StatelessWidget {
     // Android 上只有触摸浏览（读屏）开启时才提供语义：其他无障碍服务开启时
     // 引擎同样要求语义，每帧生成并下发整页语义树的开销都落在主线程上
     return ExcludeSemantics(
-      excluding: Platform.isAndroid && !mediaQuery.accessibleNavigation,
+      excluding: Platform.isAndroid && !touchExploration,
       child: Stack(
         alignment: Alignment.topLeft,
         fit: StackFit.expand,
