@@ -78,12 +78,13 @@ mixin BlockMixin on GetxController {
     }
   }
 
-  Future<void> initSkip() async {
+  /// 等新片源开始缓冲后再监听进度，不计入打开时重置的进度；[opened] 为续用已打开
+  /// 的播放器，缓冲完后不再有事件，不等待
+  Future<void> initSkip({bool opened = false}) async {
     if (isClosed) return;
     if (_segmentList.isNotEmpty) {
       _blockListener?.cancel();
-      // 续用已缓冲完的播放器时不再有缓冲事件
-      if (player?.state.buffer == .zero) {
+      if (!opened) {
         await player?.stream.buffer.first;
         if (isClosed) return;
       }

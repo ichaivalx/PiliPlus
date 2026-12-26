@@ -560,7 +560,8 @@ class VideoDetailController extends GetxController
   @override
   BlockConfigMixin get blockConfig => plPlayerController;
   @override
-  Player? get player => plPlayerController.videoPlayerController;
+  Player? get player =>
+      _ownsPlayer ? plPlayerController.videoPlayerController : null;
   @override
   bool get isFullScreen => plPlayerController.isFullScreen.value;
   @override
@@ -873,12 +874,12 @@ class VideoDetailController extends GetxController
     if (autoplay) {
       plPlayerController.autoplay();
     }
-    _onPlayerReady();
+    _onPlayerReady(opened: true);
   }
 
-  void _onPlayerReady() {
+  void _onPlayerReady({bool opened = false}) {
     if (plPlayerController.enableBlock) {
-      initSkip();
+      initSkip(opened: opened);
     }
 
     if (!isFileSource) {
@@ -1007,7 +1008,7 @@ class VideoDetailController extends GetxController
     }
   }
 
-  /// 离开的页面请求失败时不操作其他页面正在使用的播放器
+  /// 离开的页面在迟到的请求完成后不操作其他页面正在使用的播放器
   bool get _ownsPlayer => PlPlayerController.playOwner?.tag == heroTag;
 
   /// 播放地址中没有可播放的视频

@@ -375,15 +375,18 @@ class VideoPlayerServiceHandler extends BaseAudioHandler with SeekHandler {
       _item.removeWhere((item) => item.id.endsWith(herotag));
     }
     if (_item.isNotEmpty) {
+      // 正在关闭的页面的播放器尚未释放，只取其他页面持有的播放器的状态
+      final playOwner = PlPlayerController.playOwner;
+      final isVideoPlaying =
+          playOwner != null &&
+          playOwner.tag != herotag &&
+          PlPlayerController.instance!.playerStatus.isPlaying;
       setMediaItem(_item.last);
       playbackState.add(
         playbackState.value.copyWith(
           processingState: .ready,
           // 关闭的页面之下可能已恢复播放
-          playing:
-              isPlaying?.call() ??
-              PlPlayerController.instance?.playerStatus.isPlaying ??
-              false,
+          playing: isPlaying?.call() ?? isVideoPlaying,
         ),
       );
     }
