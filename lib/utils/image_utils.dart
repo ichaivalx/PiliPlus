@@ -235,7 +235,10 @@ abstract final class ImageUtils {
 
   /// 按宽度请求时的分档（物理像素）与质量：原图按默认质量（10）下载后再缩小，
   /// 压缩瑕疵会被平均掉，小图需要更高的质量才能同样清晰；更宽时文件不再变小
-  static const _sizedQuality = {320: 85, 480: 80, 640: 70, 800: 60, 1024: 55};
+  static const _coverQuality = {320: 85, 480: 80, 640: 70, 800: 60, 1024: 55};
+
+  /// 头像的分档与质量；原图多为几百像素见方，分档更细
+  static const _avatarQuality = {96: 90, 160: 80, 240: 70, 320: 60};
 
   /// 按显示宽度 [width]（物理像素）取图片地址；动图、已带尺寸的地址以及要求
   /// 更高质量时仍取原尺寸
@@ -243,12 +246,13 @@ abstract final class ImageUtils {
     String src, {
     required int quality,
     required double width,
+    bool isAvatar = false,
   }) {
     if (math.max(quality, GlobalData().imgQuality) <= 10 &&
         !src.contains('@') &&
         !src.toLowerCase().endsWith('.gif')) {
       for (final MapEntry(key: maxWidth, value: quality)
-          in _sizedQuality.entries) {
+          in (isAvatar ? _avatarQuality : _coverQuality).entries) {
         if (width <= maxWidth) {
           return '$src@${maxWidth}w_${quality}q.webp'.http2https;
         }

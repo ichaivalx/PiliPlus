@@ -54,7 +54,7 @@ class NetworkImgLayer extends StatelessWidget {
   /// 点击后看大图的图片：地址与看大图时先显示的低质量图一致，直接命中缓存
   final bool originalSize;
 
-  /// 图片地址；封面等（[ImageType.def]）按显示宽度请求，头像、表情与挂件仍取
+  /// 图片地址；封面等与头像按显示宽度请求，表情与挂件（[ImageType.emote]）仍取
   /// 原尺寸
   static String urlOf(
     BuildContext context,
@@ -62,13 +62,14 @@ class NetworkImgLayer extends StatelessWidget {
     required double width,
     ImageType type = .def,
     int quality = 10,
-  }) => type == .def
-      ? ImageUtils.sizedThumbnailUrl(
+  }) => type == .emote
+      ? ImageUtils.thumbnailUrl(src, quality: quality)
+      : ImageUtils.sizedThumbnailUrl(
           src,
           quality: quality,
           width: width * MediaQuery.devicePixelRatioOf(context),
-        )
-      : ImageUtils.thumbnailUrl(src, quality: quality);
+          isAvatar: type == .avatar,
+        );
 
   static Color? reduceLuxColor = Pref.reduceLuxColor;
   static bool reduce = false;
@@ -106,7 +107,7 @@ class NetworkImgLayer extends StatelessWidget {
     }
   }
 
-  bool get _isSized => type == .def && isCacheWidth && !originalSize;
+  bool get _isSized => type != .emote && isCacheWidth && !originalSize;
 
   Widget _buildImage(
     BuildContext context, {
@@ -115,7 +116,13 @@ class NetworkImgLayer extends StatelessWidget {
     required double? width,
   }) {
     final imageUrl = _isSized
-        ? urlOf(context, src!, width: width!, quality: quality)
+        ? urlOf(
+            context,
+            src!,
+            width: width!,
+            type: type,
+            quality: quality,
+          )
         : ImageUtils.thumbnailUrl(src, quality: quality);
     return CachedNetworkImage(
       gaplessPlayback: true,
