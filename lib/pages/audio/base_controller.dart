@@ -496,8 +496,8 @@ mixin BaseAudioController<T>
         }
       }),
       stream.completed.listen((completed) {
-        videoDetailController?.playedTime = player!.state.duration;
         if (completed) {
+          videoDetailController?.playedTime = player!.state.duration;
           playerStatus = .completed;
           startStatusTimer();
           if (shutdownTimerService.isWaiting) {

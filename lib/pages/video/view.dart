@@ -458,14 +458,17 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     plPlayerController
       ?..addStatusLister(playerListener)
       ..addPositionListener(positionListener);
-    if (videoDetailController.autoPlay) {
+    // 仍在请求播放地址时，由请求完成后初始化
+    if (!videoDetailController.isQuerying &&
+        (videoDetailController.isFileSource ||
+            videoDetailController.videoUrl != null) &&
+        (videoDetailController.autoPlay ||
+            videoDetailController.plPlayerController.preInitPlayer)) {
       videoDetailController.restorePlayer(
-        autoplay: videoDetailController.playerStatus?.isPlaying ?? false,
+        autoplay:
+            videoDetailController.autoPlay &&
+            (videoDetailController.playerStatus?.isPlaying ?? false),
       );
-    } else if (videoDetailController.plPlayerController.preInitPlayer &&
-        !videoDetailController.isQuerying &&
-        videoDetailController.videoUrl != null) {
-      videoDetailController.restorePlayer(autoplay: false);
     }
   }
 
@@ -1469,7 +1472,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
             videoDetailController.plPlayerController.hasFrame.value)) {
       return const SizedBox.shrink();
     }
-    if (videoDetailController.heldFrame case final frame?) {
+    if (videoDetailController.heldFrame.value case final frame?) {
       return RawImage(image: frame, fit: .contain);
     }
     final cover = videoDetailController.cover.value;

@@ -82,8 +82,11 @@ mixin BlockMixin on GetxController {
     if (isClosed) return;
     if (_segmentList.isNotEmpty) {
       _blockListener?.cancel();
-      await player?.stream.buffer.first;
-      if (isClosed) return;
+      // 续用已缓冲完的播放器时不再有缓冲事件
+      if (player?.state.buffer == .zero) {
+        await player?.stream.buffer.first;
+        if (isClosed) return;
+      }
       _blockListener = player?.stream.position.listen(_onPosChanged);
     }
   }

@@ -987,7 +987,12 @@ class FollowerSession {
           LinkedArgs.open: true,
         };
         if (replace) {
-          Get.offNamed('/audio', arguments: arguments);
+          // 离线听音频页与在线的路由同名
+          Get.offNamed(
+            '/audio',
+            arguments: arguments,
+            preventDuplicates: false,
+          );
         } else {
           Get.toNamed('/audio', arguments: arguments);
         }

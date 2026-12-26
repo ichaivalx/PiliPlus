@@ -50,11 +50,11 @@ import 'package:PiliPlus/pages/video/post_panel/view.dart';
 import 'package:PiliPlus/pages/video/send_danmaku/view.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/models/data_source.dart';
-import 'package:PiliPlus/plugin/pl_player/models/data_status.dart';
 import 'package:PiliPlus/plugin/pl_player/models/heart_beat_type.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_status.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
 import 'package:PiliPlus/services/linked_playback/linked_playback.dart';
+import 'package:PiliPlus/services/linked_playback/player_access.dart';
 import 'package:PiliPlus/services/shutdown_timer_service.dart'
     show ShutdownLoad, shutdownTimerService;
 import 'package:PiliPlus/utils/accounts.dart';
@@ -707,7 +707,7 @@ class VideoDetailController extends GetxController
   final frameKey = GlobalKey();
 
   /// 重新打开同一内容（切换画质、音质等）前的最后一帧，新画面出现前显示
-  ui.Image? heldFrame;
+  final heldFrame = Rxn<ui.Image>();
 
   void _holdFrame() {
     if (_openedSource == null ||
@@ -719,8 +719,8 @@ class VideoDetailController extends GetxController
     // 页面在小窗后台时画面可能从未绘制
     // ignore: invalid_use_of_protected_member
     if (boundary is! RenderRepaintBoundary || boundary.layer == null) return;
-    heldFrame?.dispose();
-    heldFrame = boundary.toImageSync(
+    _releaseFrame();
+    heldFrame.value = boundary.toImageSync(
       pixelRatio: MediaQuery.devicePixelRatioOf(frameKey.currentContext!),
     );
     once(
@@ -731,8 +731,9 @@ class VideoDetailController extends GetxController
   }
 
   void _releaseFrame() {
-    heldFrame?.dispose();
-    heldFrame = null;
+    final frame = heldFrame.value;
+    heldFrame.value = null;
+    frame?.dispose();
   }
 
   /// 更新画质、音质
@@ -784,7 +785,11 @@ class VideoDetailController extends GetxController
     ShutdownLoad? load,
   }) async {
     // 页面已关闭或播放器已交给其他页面、小窗时不再加载
-    if (isClosed || PlPlayerController.playOwner?.tag != heroTag) return;
+    if (isClosed || PlPlayerController.playOwner?.tag != heroTag) {
+      // 播放地址可能已更新，返回后不能再续用此前的片源
+      _openedSource = null;
+      return;
+    }
     // 联动的共同起播在加载完成后，同样受本次加载的许可约束
     final ownLoad = load == null ? shutdownTimerService.beginLoad() : null;
     load ??= ownLoad!;
@@ -798,13 +803,12 @@ class VideoDetailController extends GetxController
     Duration? seek = linkedLoad?.position ?? defaultST ?? playedTime;
     if (seek == .zero) seek = null;
     seek ??= getFirstSegment();
-    _holdFrame();
-    final source = _openedSource = isFileSource
-        ? FileSource.fromEntry(entry)
-        : NetworkSource(videoSource: videoUrl!, audioSource: audioUrl);
     try {
+      _holdFrame();
       await plPlayerController.setDataSource(
-        source,
+        _openedSource = isFileSource
+            ? FileSource.fromEntry(entry)
+            : NetworkSource(videoSource: videoUrl!, audioSource: audioUrl),
         seekTo: seek,
         duration: data.timeLength == null
             ? null
@@ -848,9 +852,11 @@ class VideoDetailController extends GetxController
   /// 返回本页时恢复播放：离开期间没有其他页面打开过片源时直接续用，否则重新
   /// 加载；联动播放需要与对端重新对齐，仍重新加载
   void restorePlayer({required bool autoplay}) {
+    final player = plPlayerController.videoPlayerController;
     if (_openedSource == null ||
         !identical(plPlayerController.dataSource, _openedSource) ||
-        !plPlayerController.dataStatus.loaded ||
+        player == null ||
+        !LinkedPlayer.isOpened(player) ||
         linkedPlayback.enabled.value) {
       playerInit(autoplay: autoplay);
       return;
