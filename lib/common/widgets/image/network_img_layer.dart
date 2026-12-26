@@ -21,6 +21,7 @@ class NetworkImgLayer extends StatelessWidget {
     this.fit = .cover,
     this.alignment = .center,
     this.isCacheWidth = true,
+    this.originalSize = false,
   });
 
   const NetworkImgLayer.adaptive({
@@ -34,6 +35,7 @@ class NetworkImgLayer extends StatelessWidget {
     this.fit = .cover,
     this.alignment = .center,
     this.isCacheWidth = true,
+    this.originalSize = false,
   }) : width = null,
        height = null;
 
@@ -49,6 +51,25 @@ class NetworkImgLayer extends StatelessWidget {
   final Alignment alignment;
   final bool isCacheWidth;
 
+  /// 点击后看大图的图片：地址与看大图时先显示的低质量图一致，直接命中缓存
+  final bool originalSize;
+
+  /// 图片地址；封面等（[ImageType.def]）按显示宽度请求，头像、表情与挂件仍取
+  /// 原尺寸
+  static String urlOf(
+    BuildContext context,
+    String src, {
+    required double width,
+    ImageType type = .def,
+    int quality = 10,
+  }) => type == .def
+      ? ImageUtils.sizedThumbnailUrl(
+          src,
+          quality: quality,
+          width: width * MediaQuery.devicePixelRatioOf(context),
+        )
+      : ImageUtils.thumbnailUrl(src, quality: quality);
+
   static Color? reduceLuxColor = Pref.reduceLuxColor;
   static bool reduce = false;
 
@@ -57,7 +78,21 @@ class NetworkImgLayer extends StatelessWidget {
     final isEmote = type == .emote;
     final isAvatar = type == .avatar;
     if (src?.isNotEmpty == true) {
-      Widget child = _buildImage(context, isEmote: isEmote, isAvatar: isAvatar);
+      Widget child = width == null && _isSized
+          ? LayoutBuilder(
+              builder: (context, constraints) => _buildImage(
+                context,
+                isEmote: isEmote,
+                isAvatar: isAvatar,
+                width: constraints.maxWidth,
+              ),
+            )
+          : _buildImage(
+              context,
+              isEmote: isEmote,
+              isAvatar: isAvatar,
+              width: width,
+            );
       if (isEmote) {
         return child;
       } else if (isAvatar) {
@@ -71,12 +106,17 @@ class NetworkImgLayer extends StatelessWidget {
     }
   }
 
+  bool get _isSized => type == .def && isCacheWidth && !originalSize;
+
   Widget _buildImage(
     BuildContext context, {
     required bool isEmote,
     required bool isAvatar,
+    required double? width,
   }) {
-    final imageUrl = ImageUtils.thumbnailUrl(src, quality: quality);
+    final imageUrl = _isSized
+        ? urlOf(context, src!, width: width!, quality: quality)
+        : ImageUtils.thumbnailUrl(src, quality: quality);
     return CachedNetworkImage(
       gaplessPlayback: true,
       isCacheWidth: isCacheWidth,

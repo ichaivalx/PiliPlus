@@ -233,6 +233,30 @@ abstract final class ImageUtils {
     return src.http2https;
   }
 
+  /// 按宽度请求时的分档（物理像素）与质量：原图按默认质量（10）下载后再缩小，
+  /// 压缩瑕疵会被平均掉，小图需要更高的质量才能同样清晰；更宽时文件不再变小
+  static const _sizedQuality = {320: 85, 480: 80, 640: 70, 800: 60, 1024: 55};
+
+  /// 按显示宽度 [width]（物理像素）取图片地址；动图、已带尺寸的地址以及要求
+  /// 更高质量时仍取原尺寸
+  static String sizedThumbnailUrl(
+    String src, {
+    required int quality,
+    required double width,
+  }) {
+    if (math.max(quality, GlobalData().imgQuality) <= 10 &&
+        !src.contains('@') &&
+        !src.toLowerCase().endsWith('.gif')) {
+      for (final MapEntry(key: maxWidth, value: quality)
+          in _sizedQuality.entries) {
+        if (width <= maxWidth) {
+          return '$src@${maxWidth}w_${quality}q.webp'.http2https;
+        }
+      }
+    }
+    return thumbnailUrl(src, quality: quality);
+  }
+
   static Future<SaveResult?> saveByteImg({
     required Uint8List bytes,
     required String fileName,

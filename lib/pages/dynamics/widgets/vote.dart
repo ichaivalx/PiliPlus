@@ -349,6 +349,7 @@ class _VotePanelState extends State<_VotePanel> {
                       aspectRatio: 1,
                       child: NetworkImgLayer.adaptive(
                         src: opt.imgUrl,
+                        originalSize: true,
                         borderRadius: const .vertical(top: .circular(6)),
                       ),
                     ),
