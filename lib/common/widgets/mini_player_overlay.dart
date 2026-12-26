@@ -1534,7 +1534,7 @@ class _MiniPlayerSurfaceState extends State<_MiniPlayerSurface> {
   }
 }
 
-/// 小窗中的视频画面，播放器尚未就绪时为封面
+/// 小窗中的视频画面，首帧出现前为封面
 class _MiniVideo extends StatelessWidget {
   const _MiniVideo();
 
@@ -1544,7 +1544,7 @@ class _MiniVideo extends StatelessWidget {
       miniPlayerSession.mode.value;
       final player = PlPlayerController.instance;
       final videoController = player?.videoController;
-      if (player != null && videoController != null) {
+      if (player != null && videoController != null && player.hasFrame.value) {
         final videoFit = player.videoFit.value;
         return FittedBox(
           fit: videoFit.boxFit,

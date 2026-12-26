@@ -1462,6 +1462,28 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     );
   }
 
+  /// 垫在播放器下方：首帧出现前显示封面，切换画质、音质时显示此前的最后一帧
+  Widget _buildLoadingCover() {
+    if (!videoDetailController.autoPlay ||
+        (videoDetailController.videoState.value &&
+            videoDetailController.plPlayerController.hasFrame.value)) {
+      return const SizedBox.shrink();
+    }
+    if (videoDetailController.heldFrame case final frame?) {
+      return RawImage(image: frame, fit: .contain);
+    }
+    final cover = videoDetailController.cover.value;
+    if (cover.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    return NetworkImgLayer.adaptive(
+      src: cover,
+      fit: isPortrait ? .cover : .contain,
+      borderRadius: .zero,
+      placeHolder: () => null,
+    );
+  }
+
   Widget _buildManualPlay() {
     if (!videoDetailController.autoPlay) {
       return VideoCoverLayout(
@@ -1533,6 +1555,8 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         const Positioned.fill(
           child: ColoredBox(color: Colors.black, isAntiAlias: false),
         ),
+
+        Positioned.fill(child: Obx(_buildLoadingCover)),
 
         plPlayer(),
 

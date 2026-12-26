@@ -92,6 +92,9 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
   final Rx<DataStatus> dataStatus = Rx(.none);
 
+  /// 当前片源的画面已出现，打开新片源时复位
+  final RxBool hasFrame = false.obs;
+
   Duration? seekToPos;
   bool hasToasted = false;
   final RxBool isSeeking = false.obs;
@@ -1203,6 +1206,13 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
       /// position
       stream.position.listen((Duration position) {
+        // 输出尺寸确定（此时重建视频输出）后进度继续前进，画面才实际出现
+        if (!hasFrame.value &&
+            player.state.width > 0 &&
+            !(_videoController?.rect.value?.isEmpty ?? true)) {
+          hasFrame.value = true;
+        }
+
         final posInSeconds = position.inSeconds;
 
         if (posInSeconds != this.position.value) {
@@ -1217,6 +1227,14 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
         for (final element in _positionListeners) {
           element(position);
+        }
+      }),
+      stream.size.listen((size) {
+        if (size.$1 == 0) {
+          hasFrame.value = false;
+        } else if (!player.state.playing) {
+          // 暂停时进度不再前进
+          hasFrame.value = true;
         }
       }),
       stream.duration.listen((Duration duration) {

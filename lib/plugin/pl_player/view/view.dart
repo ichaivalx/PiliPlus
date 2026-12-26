@@ -132,7 +132,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
   late final ugcController = introController as UgcIntroController;
   late final videoDetailController = widget.videoDetailController!;
 
-  final _videoKey = GlobalKey();
+  late final _videoKey = widget.videoDetailController?.frameKey ?? GlobalKey();
 
   Size get size => (context.findRenderObject() as RenderBox).size;
   double get maxWidth => size.width;

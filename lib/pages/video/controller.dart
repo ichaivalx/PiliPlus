@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert' show utf8, jsonDecode;
 import 'dart:io' show Platform, File;
+import 'dart:ui' as ui show Image;
 
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/modal_bottom_sheet_layout.dart';
@@ -74,6 +75,7 @@ import 'package:dio/dio.dart' show Options;
 import 'package:extended_nested_scroll_view/extended_nested_scroll_view.dart'
     show ExtendedNestedScrollViewState, NestedScrollPosition;
 import 'package:flutter/foundation.dart' show kDebugMode, compute;
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:flutter_volume_controller/flutter_volume_controller.dart';
 import 'package:get/get.dart';
@@ -701,6 +703,38 @@ class VideoDetailController extends GetxController
     return bestVideo ?? videoList.first;
   }
 
+  /// 播放器画面的重绘边界
+  final frameKey = GlobalKey();
+
+  /// 重新打开同一内容（切换画质、音质等）前的最后一帧，新画面出现前显示
+  ui.Image? heldFrame;
+
+  void _holdFrame() {
+    if (_openedSource == null ||
+        !videoState.value ||
+        !plPlayerController.hasFrame.value) {
+      return;
+    }
+    final boundary = frameKey.currentContext?.findRenderObject();
+    // 页面在小窗后台时画面可能从未绘制
+    // ignore: invalid_use_of_protected_member
+    if (boundary is! RenderRepaintBoundary || boundary.layer == null) return;
+    heldFrame?.dispose();
+    heldFrame = boundary.toImageSync(
+      pixelRatio: MediaQuery.devicePixelRatioOf(frameKey.currentContext!),
+    );
+    once(
+      plPlayerController.hasFrame,
+      (_) => _releaseFrame(),
+      condition: () => plPlayerController.hasFrame.value,
+    );
+  }
+
+  void _releaseFrame() {
+    heldFrame?.dispose();
+    heldFrame = null;
+  }
+
   /// 更新画质、音质
   void updatePlayer() {
     final currentVideoQa = this.currentVideoQa.value;
@@ -764,6 +798,7 @@ class VideoDetailController extends GetxController
     Duration? seek = linkedLoad?.position ?? defaultST ?? playedTime;
     if (seek == .zero) seek = null;
     seek ??= getFirstSegment();
+    _holdFrame();
     final source = _openedSource = isFileSource
         ? FileSource.fromEntry(entry)
         : NetworkSource(videoSource: videoUrl!, audioSource: audioUrl);
@@ -1413,6 +1448,7 @@ class VideoDetailController extends GetxController
   @override
   void onClose() {
     cid.close();
+    _releaseFrame();
     if (isFileSource) {
       cacheLocalProgress();
     }
@@ -1434,6 +1470,7 @@ class VideoDetailController extends GetxController
     }
 
     _openedSource = null;
+    _releaseFrame();
     playedTime = null;
     defaultST = null;
     videoUrl = null;
