@@ -93,7 +93,8 @@ class _AppMiniPlayerOverlayState extends State<AppMiniPlayerOverlay>
   /// 过渡中代替详情页绘制的截图，视频画面以实时视频叠加
   ui.Image? _pageImage;
 
-  /// 展开的背景，为恢复前的画面
+  /// 过渡的背景：展开时为恢复前的画面，收起时为下方页面（有转场等不能以
+  /// 截图代替时为 null）
   ui.Image? _backdrop;
 
   /// 展开的背景为页面层中实时显示的页面，页面层保持可见，详情页在其下方
@@ -427,7 +428,8 @@ class _AppMiniPlayerOverlayState extends State<AppMiniPlayerOverlay>
   }
 
   /// 以详情页截图收起，页面在其下照常离开或被覆盖；系统栏等的变化完成后
-  /// 以起点画面静止，再按变化后的小窗位置开始过渡
+  /// 以起点画面静止，再按变化后的小窗位置开始过渡。下方页面没有转场时同样
+  /// 以截图代替，动画的每一帧不重新光栅化整个页面
   void _beginCollapse(
     ui.Image snapshot,
     Rect mini,
@@ -453,10 +455,21 @@ class _AppMiniPlayerOverlayState extends State<AppMiniPlayerOverlay>
       } catch (_) {}
       miniPlayerDiagnostics.mark('ready');
     }
+    bool isCurrent() =>
+        generation == _generation && identical(_container, container);
+    // 下方页面绘制完成
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted || !isCurrent()) {
+      return;
+    }
+    if (_session.snapshotCollapse) {
+      if (_capture() case final backdrop?) {
+        miniPlayerDiagnostics.mark('backdrop');
+        setState(() => _backdrop = backdrop);
+      }
+    }
     await _holdStill();
-    if (!mounted ||
-        generation != _generation ||
-        !identical(_container, container)) {
+    if (!mounted || !isCurrent()) {
       return;
     }
     if (ready != null) {
@@ -577,15 +590,17 @@ class _AppMiniPlayerOverlayState extends State<AppMiniPlayerOverlay>
   }
 
   /// 页面层的结构保持不变，避免 Navigator 被重新挂载；过渡中的详情页
-  /// 由截图与实时视频绘制，展开期间页面层不上屏（接近终点时在背景截图
-  /// 下方提前显示），收起期间下方为实时页面
+  /// 由截图与实时视频绘制。背景为截图时页面层不上屏，展开接近终点时在截图
+  /// 下方提前显示；收起时下方页面有转场等情况下为实时页面
   ///
   /// 只在过渡的状态变化时构建；动画的每一帧只重绘过渡的截图层与视频层
   Widget _buildPage(BuildContext context) {
     final container = _container;
     final transitioning = _expanding || _collapsing;
     final surface = ColorScheme.of(context).surface;
-    final snapshotBackdrop = _expanding && !_liveBackdrop;
+    final snapshotBackdrop = _expanding
+        ? !_liveBackdrop
+        : _collapsing && _backdrop != null;
     final hidePage = snapshotBackdrop && !_warm;
     return Stack(
       fit: StackFit.expand,

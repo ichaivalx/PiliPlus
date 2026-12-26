@@ -121,6 +121,13 @@ class MiniPlayerSession {
   ui.Image? _enterSnapshot;
   Future<void>? _enterReady;
 
+  /// 收起时详情页直接离开，下方页面没有转场
+  bool _enterLeaving = false;
+
+  /// 收起期间下方页面可用截图代替：页面没有转场，且不含 platform view
+  /// （截图不含其内容）
+  bool get snapshotCollapse => _enterLeaving && !_showsPlatformView;
+
   /// 展开或回到上一个视频前等待页面内容
   final RxBool _gating = false.obs;
 
@@ -699,12 +706,13 @@ class MiniPlayerSession {
 
   /// 详情页被内容页覆盖，播放转入小窗；页面以截图收起，覆盖它的页面照常入场
   void _enterMini(MiniPlayerHostEntry host) {
-    _collapse(host);
+    _collapse(host, leaving: false);
   }
 
-  void _collapse(MiniPlayerHostEntry host) {
+  void _collapse(MiniPlayerHostEntry host, {required bool leaving}) {
     final page = host.page!;
     _start();
+    _enterLeaving = leaving;
     enterRect = page.miniPlayerRect;
     _enterSnapshot?.dispose();
     _enterSnapshot = page.captureMiniSnapshot();
@@ -1022,7 +1030,7 @@ class MiniPlayerSession {
       window
         ..host = null
         ..leave();
-      _collapse(host);
+      _collapse(host, leaving: true);
       // 窗口直接移除，下方页面不播放返回转场，详情页的截图在其上方收起
       Future.microtask(() => _removeRoute(window));
       return false;
@@ -1337,7 +1345,7 @@ class MiniPlayerSession {
     window
       ..host = null
       ..leave();
-    _collapse(host);
+    _collapse(host, leaving: true);
     // 窗口直接移除，下方页面不播放返回转场，详情页的截图在其上方收起
     navigator.popUntil((e) => identical(e, window));
     _removeRoute(window);
