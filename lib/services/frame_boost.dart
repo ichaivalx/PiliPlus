@@ -1,77 +1,82 @@
 import 'dart:ffi';
-import 'dart:io' show Directory, File, Platform, pid;
+import 'dart:io' show Directory, File, Platform;
+import 'dart:isolate';
 
-import 'package:PiliPlus/utils/device_utils.dart';
 import 'package:ffi/ffi.dart';
 
-/// 短促的过渡开始时告知系统界面与光栅化线程的负载即将上升（Android 16 起的
-/// Performance Hint）
+/// 过渡期间在光栅化线程所在的核心上空转，把频率顶到高位
 ///
-/// 频率按近期负载调节，过渡开始时仍处于低位，等其自行升高时过渡已过去大半
+/// 频率按近期负载调节，三百多毫秒的过渡结束时仍在低位。同簇核心共用频率，
+/// 空转不占用光栅化线程自己的核心。Performance Hint 与 uclamp 在 OPD2415 上
+/// 均不改变频率
 abstract final class FrameBoost {
-  static const _apiLevel = 36;
+  /// 过渡被挂起（如切到后台）时的上限
+  static const _limitMicros = 600000;
 
-  /// 120 Hz 的一帧，单位纳秒
-  static const _target = 8333333;
-
-  static Pointer<Void> _session = nullptr;
-  static late final Pointer<Utf8> _name;
-  static late final int Function(Pointer<Void>, bool, bool, Pointer<Utf8>)
-  _increase;
-  static late final int Function(Pointer<Void>, bool, bool, Pointer<Utf8>)
-  _reset;
+  static final Pointer<Bool> _active = calloc<Bool>();
+  static SendPort? _worker;
 
   /// 首帧后调用，此时光栅化线程已创建
-  static void init() {
-    if (!Platform.isAndroid || DeviceUtils.sdkInt < _apiLevel) return;
-    final lib = DynamicLibrary.open('libandroid.so');
-    final manager = lib
-        .lookupFunction<Pointer<Void> Function(), Pointer<Void> Function()>(
-          'APerformanceHint_getManager',
-        )();
-    if (manager == nullptr) return;
-    final threads = [pid, ..._rasterThreads()];
-    _session = using((arena) {
-      final tids = arena<Int32>(threads.length);
-      tids.asTypedList(threads.length).setAll(0, threads);
-      return lib
-          .lookupFunction<
-            Pointer<Void> Function(Pointer<Void>, Pointer<Int32>, Size, Int64),
-            Pointer<Void> Function(Pointer<Void>, Pointer<Int32>, int, int)
-          >('APerformanceHint_createSession')(
-        manager,
-        tids,
-        threads.length,
-        _target,
-      );
-    });
-    if (_session == nullptr) return;
-    _name = 'transition'.toNativeUtf8();
-    _increase = lib.lookupFunction<
-      Int Function(Pointer<Void>, Bool, Bool, Pointer<Utf8>),
-      int Function(Pointer<Void>, bool, bool, Pointer<Utf8>)
-    >('APerformanceHint_notifyWorkloadIncrease', isLeaf: true);
-    _reset = lib.lookupFunction<
-      Int Function(Pointer<Void>, Bool, Bool, Pointer<Utf8>),
-      int Function(Pointer<Void>, bool, bool, Pointer<Utf8>)
-    >('APerformanceHint_notifyWorkloadReset', isLeaf: true);
+  static Future<void> init() async {
+    if (!Platform.isAndroid) return;
+    final rasterThread = _rasterThread();
+    if (rasterThread == null) return;
+    final port = ReceivePort();
+    await Isolate.spawn(_work, (
+      port.sendPort,
+      _active.address,
+      rasterThread,
+    ), debugName: 'FrameBoost');
+    _worker = await port.first as SendPort;
   }
 
-  static Iterable<int> _rasterThreads() sync* {
+  static int? _rasterThread() {
     for (final task in Directory('/proc/self/task').listSync()) {
-      try {
-        if (File('${task.path}/comm').readAsStringSync().trim() == '1.raster') {
-          yield int.parse(task.path.split('/').last);
-        }
-      } catch (_) {}
+      if (File('${task.path}/comm').readAsStringSync().trim() == '1.raster') {
+        return int.parse(task.path.split('/').last);
+      }
     }
+    return null;
   }
 
   static void start() {
-    if (_session != nullptr) _increase(_session, true, true, _name);
+    if (_worker case final worker?) {
+      _active.value = true;
+      worker.send(null);
+    }
   }
 
-  static void stop() {
-    if (_session != nullptr) _reset(_session, true, true, _name);
+  static void stop() => _active.value = false;
+
+  static void _work((SendPort, int, int) args) {
+    final (reply, address, rasterThread) = args;
+    final active = Pointer<Bool>.fromAddress(address);
+    final libc = DynamicLibrary.process();
+    final getAffinity = libc.lookupFunction<_AffinityNative, _Affinity>(
+      'sched_getaffinity',
+    );
+    final setAffinity = libc.lookupFunction<_AffinityNative, _Affinity>(
+      'sched_setaffinity',
+    );
+    const size = 8;
+    final own = calloc<Uint64>();
+    final raster = calloc<Uint64>();
+    getAffinity(rasterThread, size, raster);
+    final port = ReceivePort();
+    reply.send(port.sendPort);
+    port.listen((_) {
+      // 线程取自线程池，用完恢复
+      getAffinity(0, size, own);
+      setAffinity(0, size, raster);
+      final watch = Stopwatch()..start();
+      while (active.value && watch.elapsedMicroseconds < _limitMicros) {
+        // 每次读表都会分配对象，过于频繁会引发新生代 GC
+        for (var i = 0; i < 100000; i++) {}
+      }
+      setAffinity(0, size, own);
+    });
   }
 }
+
+typedef _AffinityNative = Int Function(Int, Size, Pointer<Uint64>);
+typedef _Affinity = int Function(int, int, Pointer<Uint64>);

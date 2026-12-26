@@ -1,11 +1,10 @@
 import 'dart:async' show StreamSubscription, Timer;
 import 'dart:math' show max, min;
-import 'dart:ui' as ui show DartPerformanceMode, Image, lerpDouble;
+import 'dart:ui' as ui show Image, lerpDouble;
 
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
-import 'package:PiliPlus/plugin/pl_player/models/play_status.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/simple_video_texture.dart';
 import 'package:PiliPlus/services/frame_boost.dart';
 import 'package:PiliPlus/services/mini_player/mini_player_diagnostics.dart';
@@ -16,7 +15,6 @@ import 'package:PiliPlus/services/shutdown_timer_service.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:flutter/foundation.dart' show clampDouble;
 import 'package:flutter/rendering.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -175,23 +173,15 @@ class _AppMiniPlayerOverlayState extends State<AppMiniPlayerOverlay>
     }
   }
 
-  /// 过渡期间推迟老年代 GC 的句柄
-  PerformanceModeRequestHandle? _performanceMode;
-
   void _beginTransition(String kind) {
     miniPlayerDiagnostics.begin(kind);
     FrameBoost.start();
-    _performanceMode ??= SchedulerBinding.instance.requestPerformanceMode(
-      ui.DartPerformanceMode.latency,
-    );
   }
 
   /// 结束或撤销展开、收起
   void _stopContainer() {
     miniPlayerDiagnostics.end();
     FrameBoost.stop();
-    _performanceMode?.dispose();
-    _performanceMode = null;
     _generation++;
     _expanding = _collapsing = _liveBackdrop = _warm = false;
     _container = null;
